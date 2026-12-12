@@ -1,13 +1,21 @@
-// ─────────────────────────────────────────────────────────────
-// 🔑 Token Helpers
-// Centralises all localStorage token read/write/remove logic.
-// Import these instead of calling localStorage directly anywhere.
-// ─────────────────────────────────────────────────────────────
+const TOKEN_KEY = "accessToken";
 
-const TOKEN_KEY = "accessToken"
+export const getToken = () => {
+  try {
+    return localStorage.getItem(TOKEN_KEY);
+  } catch {
+    return null;
+  }
+};
 
-export const getToken = () => localStorage.getItem(TOKEN_KEY)
+export const saveToken = (token) => {
+  try {
+    localStorage.setItem(TOKEN_KEY, token);
+  } catch {}
+};
 
-export const saveToken = (token) => localStorage.setItem(TOKEN_KEY, token)
-
-export const removeToken = () => localStorage.removeItem(TOKEN_KEY)
+export const removeToken = () => {
+  try {
+    localStorage.removeItem(TOKEN_KEY);
+  } catch {}
+};

@@ -1,10 +1,14 @@
-import { getToken } from "./authHelpers"
+import { getToken } from "./authHelpers";
+
+const token = getToken();
 
 const authState = {
-  user:    null,
-  token:   getToken() || null,
+  user: null,
+  token: token || null,
+  isAuthenticated: !!token,
   loading: false,
-  error:   null,
-}
+  error: null,
+  isInitialized: false,
+};
 
-export default authState
+export default authState;

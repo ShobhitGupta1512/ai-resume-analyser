@@ -1,162 +1,288 @@
-import User from '../models/User.js';
-import { generateOTP, sendOTPEmail } from '../utils/email/otpMailer.js';
-import { generateToken, generateRefreshToken } from '../utils/tokens.js';
-import bcrypt from 'bcryptjs';
+import User from "../models/User.js";
+import { generateOTP, sendOTPEmail } from "../utils/email/otpMailer.js";
+import {
+  generateAccessToken,
+  generateRefreshToken,
+  verifyRefreshToken,
+} from "../utils/tokens.js";
 
-// Temporary in-memory storage for OTPs (In production, use Redis)
+// ── In-memory OTP store ─────────────────────────
 const otpCache = new Map();
 
-/**
- * @desc    Register user & send OTP
- * @route   POST /api/auth/register
- */
-export const registerUser = async (req, res) => {
+// ── Cookie config ─────────────────────────
+const COOKIE_OPTIONS = {
+  httpOnly: true,
+  secure: process.env.NODE_ENV === "production",
+  sameSite: "strict",
+  maxAge: 7 * 24 * 60 * 60 * 1000,
+};
+
+//
+// 🚀 REGISTER
+//
+export const registerUser = async (req, res, next) => {
   try {
     const { name, email, password } = req.body;
 
-    // 1. Validation
-    if (!name || !email || !password) {
-      return res.status(400).json({ success: false, message: 'All fields are required' });
-    }
+    if (!name || !email || !password)
+      return res.status(400).json({ message: "All fields required" });
 
-    // 2. Check if user exists
-    const userExists = await User.findOne({ email });
-    if (userExists) {
-      return res.status(400).json({ success: false, message: 'User already exists' });
-    }
+    const cleanEmail = email.toLowerCase().trim();
 
-    // 3. Generate OTP
+    const existing = await User.findOne({ email: cleanEmail });
+    if (existing)
+      return res.status(400).json({ message: "User already exists" });
+
     const otp = generateOTP();
-    const otpExpires = Date.now() + 10 * 60 * 1000; // 10 minutes
 
-    // 4. Store pending data in cache
-    otpCache.set(email, { name, email, password, otp, otpExpires, purpose: 'verify-email' });
-
-    // 5. Send Email
-    await sendOTPEmail(email, otp, name);
-
-    res.status(200).json({ 
-      success: true, 
-      message: 'OTP sent to email. Please verify to complete registration.' 
+    otpCache.set(cleanEmail, {
+      name,
+      email: cleanEmail,
+      password,
+      otp,
+      expires: Date.now() + 10 * 60 * 1000,
+      purpose: "verify_email",
     });
-  } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+
+    await sendOTPEmail(cleanEmail, otp, name);
+
+    res.json({ message: "OTP sent" });
+  } catch (err) {
+    next(err);
   }
 };
 
-/**
- * @desc    Verify Email OTP & Create User
- * @route   POST /api/auth/verify-email
- */
-export const verifyEmail = async (req, res) => {
+//
+// 🔁 RESEND OTP
+//
+export const resendOtp = async (req, res, next) => {
+  try {
+    const { email, purpose } = req.body;
+
+    if (!email || !purpose)
+      return res.status(400).json({ message: "Email and purpose required" });
+
+    const cleanEmail = email.toLowerCase().trim();
+    const normalizedPurpose =
+      purpose === "verify-email" || purpose === "verify_email"
+        ? "verify_email"
+        : purpose === "login" || purpose === "login_2fa"
+          ? "login_2fa"
+          : null;
+
+    if (!normalizedPurpose)
+      return res.status(400).json({ message: "Invalid OTP purpose" });
+
+    const data = otpCache.get(cleanEmail);
+    if (!data || data.purpose !== normalizedPurpose)
+      return res.status(400).json({ message: "Invalid OTP request" });
+
+    const otp = generateOTP();
+    data.otp = otp;
+    data.expires = Date.now() + 10 * 60 * 1000;
+
+    await sendOTPEmail(cleanEmail, otp, data.name);
+
+    return res.json({ message: "OTP sent" });
+  } catch (err) {
+    next(err);
+  }
+};
+
+//
+// ✅ VERIFY EMAIL
+//
+export const verifyEmail = async (req, res, next) => {
   try {
     const { email, otp } = req.body;
-    const data = otpCache.get(email);
 
-    if (!data || data.otp !== otp || data.purpose !== 'verify-email') {
-      return res.status(400).json({ success: false, message: 'Invalid or expired OTP' });
-    }
+    const cleanEmail = email.toLowerCase().trim();
+    const data = otpCache.get(cleanEmail);
 
-    if (Date.now() > data.otpExpires) {
-      otpCache.delete(email);
-      return res.status(400).json({ success: false, message: 'OTP expired' });
-    }
+    if (!data || data.purpose !== "verify_email")
+      return res.status(400).json({ message: "Invalid OTP request" });
 
-    // Create actual user
+    if (Date.now() > data.expires)
+      return res.status(400).json({ message: "OTP expired" });
+
+    if (String(data.otp) !== String(otp))
+      return res.status(400).json({ message: "Invalid OTP" });
+
     const user = await User.create({
       name: data.name,
       email: data.email,
-      password: data.password, // Ensure your User model hashes this in a pre-save hook
-      isVerified: true
+      password: data.password,
+      isEmailVerified: true,
     });
 
-    otpCache.delete(email);
+    otpCache.delete(cleanEmail);
 
-    const accessToken = generateToken(user._id);
+    const accessToken = generateAccessToken(user._id);
     const refreshToken = generateRefreshToken(user._id);
 
-    // Set refresh token in cookie
-    res.cookie('refreshToken', refreshToken, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'strict',
-      maxAge: 7 * 24 * 60 * 60 * 1000
-    });
+    user.addRefreshToken(refreshToken);
+    await user.save();
 
-    res.status(201).json({ success: true, accessToken, user: { id: user._id, name: user.name, email: user.email } });
-  } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    res.cookie("refreshToken", refreshToken, COOKIE_OPTIONS);
+
+    res.status(201).json({
+      accessToken,
+      user: user.toSafeObject(),
+    });
+  } catch (err) {
+    next(err);
   }
 };
 
-/**
- * @desc    Login Step 1 (Password Check)
- * @route   POST /api/auth/login
- */
-export const loginUser = async (req, res) => {
+//
+// 🔐 LOGIN STEP 1
+//
+export const loginUser = async (req, res, next) => {
   try {
     const { email, password } = req.body;
-    const user = await User.findOne({ email });
 
-    if (!user || !(await bcrypt.compare(password, user.password))) {
-      return res.status(401).json({ success: false, message: 'Invalid email or password' });
-    }
+    const cleanEmail = email.toLowerCase().trim();
+
+    const user = await User.findOne({ email: cleanEmail }).select("+password");
+
+    if (!user || !(await user.comparePassword(password)))
+      return res.status(401).json({ message: "Invalid credentials" });
+
+    if (!user.isEmailVerified)
+      return res.status(403).json({ message: "Verify email first" });
 
     const otp = generateOTP();
-    otpCache.set(email, { otp, otpExpires: Date.now() + 10 * 60 * 1000, purpose: 'login' });
 
-    await sendOTPEmail(email, otp, user.name);
+    otpCache.set(cleanEmail, {
+      otp,
+      expires: Date.now() + 10 * 60 * 1000,
+      purpose: "login_2fa",
+    });
 
-    res.status(200).json({ success: true, message: 'OTP sent for login verification' });
-  } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    await sendOTPEmail(cleanEmail, otp, user.name);
+
+    res.json({ message: "OTP sent" });
+  } catch (err) {
+    next(err);
   }
 };
 
-/**
- * @desc    Login Step 2 (Verify OTP)
- * @route   POST /api/auth/verify-login
- */
-export const verifyLogin = async (req, res) => {
+//
+// 🔐 LOGIN STEP 2
+//
+export const verifyLogin = async (req, res, next) => {
   try {
     const { email, otp } = req.body;
-    const data = otpCache.get(email);
 
-    if (!data || data.otp !== otp || data.purpose !== 'login') {
-      return res.status(400).json({ success: false, message: 'Invalid OTP' });
-    }
+    const cleanEmail = email.toLowerCase().trim();
+    const data = otpCache.get(cleanEmail);
 
-    const user = await User.findOne({ email });
-    const accessToken = generateToken(user._id);
+    if (!data || data.purpose !== "login_2fa")
+      return res.status(400).json({ message: "Invalid OTP request" });
+
+    if (Date.now() > data.expires)
+      return res.status(400).json({ message: "OTP expired" });
+
+    if (String(data.otp) !== String(otp))
+      return res.status(400).json({ message: "Invalid OTP" });
+
+    const user = await User.findOne({ email: cleanEmail });
+
+    otpCache.delete(cleanEmail);
+
+    const accessToken = generateAccessToken(user._id);
     const refreshToken = generateRefreshToken(user._id);
 
-    otpCache.delete(email);
+    user.addRefreshToken(refreshToken);
+    user.lastLogin = new Date();
+    await user.save();
 
-    res.cookie('refreshToken', refreshToken, { httpOnly: true, secure: true, sameSite: 'none' });
-    res.status(200).json({ success: true, accessToken, user: { id: user._id, name: user.name, email: user.email } });
-  } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    res.cookie("refreshToken", refreshToken, COOKIE_OPTIONS);
+
+    res.json({
+      accessToken,
+      user: user.toSafeObject(),
+    });
+  } catch (err) {
+    next(err);
   }
 };
 
-/**
- * @desc    Get Current User Profile
- * @route   GET /api/auth/me
- */
-export const getMe = async (req, res) => {
+//
+// 🔄 REFRESH TOKEN
+//
+export const refreshAccessToken = async (req, res, next) => {
   try {
-    const user = await User.findById(req.user.id).select('-password');
-    res.status(200).json({ success: true, user });
-  } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    const token = req.cookies?.refreshToken;
+    if (!token) return res.status(401).json({ message: "No token" });
+
+    let decoded;
+    try {
+      decoded = verifyRefreshToken(token);
+    } catch {
+      return res.status(401).json({ message: "Invalid token" });
+    }
+
+    const user = await User.findById(decoded.sub);
+
+    if (!user)
+      return res.status(401).json({ message: "User not found" });
+
+    const exists = user.refreshTokens.find(t => t.token === token);
+    if (!exists)
+      return res.status(401).json({ message: "Token revoked" });
+
+    const accessToken = generateAccessToken(user._id);
+
+    res.json({ accessToken });
+  } catch (err) {
+    next(err);
   }
 };
 
-/**
- * @desc    Logout
- * @route   POST /api/auth/logout
- */
-export const logout = (req, res) => {
-  res.clearCookie('refreshToken');
-  res.status(200).json({ success: true, message: 'Logged out successfully' });
+//
+// 🚪 LOGOUT
+//
+export const logout = async (req, res, next) => {
+  try {
+    const token = req.cookies?.refreshToken;
+
+    if (token) {
+      await User.updateOne(
+        { "refreshTokens.token": token },
+        { $pull: { refreshTokens: { token } } }
+      );
+    }
+
+    res.clearCookie("refreshToken");
+    res.json({ message: "Logged out" });
+  } catch (err) {
+    next(err);
+  }
+};
+
+
+
+//
+// 👤 GET CURRENT USER
+//
+export const getMe = async (req, res, next) => {
+  try {
+    const user = await User.findById(req.user.id);
+
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: "User not found",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      user: user.toSafeObject(),
+    });
+
+  } catch (err) {
+    next(err);
+  }
 };

@@ -2,16 +2,13 @@ import axios from "axios";
 
 // ══════════════════════════════════════════════════════════════
 // 🌐 Base Axios Client
+// baseURL uses "/api" so Vite proxy forwards to localhost:5000.
+// This avoids CORS preflight issues with withCredentials: true.
 // ══════════════════════════════════════════════════════════════
 const api = axios.create({
-  /**
-   * FIX: The guide specifies the backend runs on http://localhost:5000/api.
-   * If you are using a Vite proxy, "/api" is correct. 
-   * If NOT using a proxy, use "http://localhost:5000/api".
-   */
-  baseURL: "/api", 
-  timeout: 60000,   // 60s for AI processing
-  withCredentials: true, // Send httpOnly refresh-token cookie
+  baseURL:         "/api",   // ← Vite proxy → http://localhost:5000/api
+  timeout:         60000,    // 60s for AI processing
+  withCredentials: true,     // send httpOnly refresh-token cookie
 });
 
 // ══════════════════════════════════════════════════════════════
@@ -21,7 +18,7 @@ api.interceptors.request.use(
   (config) => {
     const token = localStorage.getItem("accessToken");
     if (token) {
-      config.headers.Authorization = `Bearer ${token}`; //
+      config.headers.Authorization = `Bearer ${token}`;
     }
     return config;
   },
@@ -29,110 +26,124 @@ api.interceptors.request.use(
 );
 
 // ══════════════════════════════════════════════════════════════
-// ⚠️ Response Interceptor — Normalise Errors & Data
+// ⚠️ Response Interceptor
+// Unwraps response.data on success.
+// On 401, attempts silent token refresh once, then redirects.
 // ══════════════════════════════════════════════════════════════
+let isRefreshing = false;
+let refreshQueue = [];  // requests waiting for the new token
+
+const processQueue = (error, token = null) => {
+  refreshQueue.forEach((p) => (error ? p.reject(error) : p.resolve(token)));
+  refreshQueue = [];
+};
+
 api.interceptors.response.use(
-  (response) => response.data, // Unwrap .data for cleaner components
-  (error) => {
+  (response) => response.data,  // unwrap on every success
+
+  async (error) => {
+    // Server completely unreachable
     if (!error.response) {
       return Promise.reject({
-        message: "Cannot reach server. Make sure the backend is running.",
-        status: 0,
+        message: "Server unreachable. Make sure the backend is running.",
+        status:  0,
       });
     }
 
-    const message =
-      error.response.data?.message ||
-      error.response.data?.error ||
-      "Something went wrong.";
+    const originalRequest = error.config;
 
-    const status = error.response.status;
-    return Promise.reject({ message, status });
+    // ── Silent token refresh on 401 ──────────────────────────
+    if (error.response.status === 401 && !originalRequest._retry) {
+      originalRequest._retry = true;
+
+      // If a refresh is already in flight, queue this request
+      if (isRefreshing) {
+        return new Promise((resolve, reject) => {
+          refreshQueue.push({ resolve, reject });
+        })
+          .then((token) => {
+            originalRequest.headers.Authorization = `Bearer ${token}`;
+            return api(originalRequest);
+          })
+          .catch((err) => Promise.reject(err));
+      }
+
+      isRefreshing = true;
+
+      try {
+        // Use plain axios to avoid interceptor loop
+        const res = await axios.post(
+          "/api/auth/refresh",
+          {},
+          { withCredentials: true }
+        );
+        const { accessToken } = res.data;
+
+        localStorage.setItem("accessToken", accessToken);
+        api.defaults.headers.common.Authorization = `Bearer ${accessToken}`;
+        processQueue(null, accessToken);
+
+        originalRequest.headers.Authorization = `Bearer ${accessToken}`;
+        return api(originalRequest);
+      } catch (refreshError) {
+        processQueue(refreshError, null);
+        localStorage.removeItem("accessToken");
+        window.location.href = "/";  // back to landing — re-auth via modal
+        return Promise.reject(refreshError);
+      } finally {
+        isRefreshing = false;
+      }
+    }
+
+    // ── Normalise error shape ─────────────────────────────────
+    const message =
+      error.response?.data?.message ||
+      error.response?.data?.error   ||
+      error.message                 ||
+      "An unexpected error occurred.";
+
+    return Promise.reject({
+      message,
+      status: error.response?.status,
+      data:   error.response?.data,
+    });
   }
 );
 
 // ══════════════════════════════════════════════════════════════
+// 🔐 AUTH ROUTES
+// ══════════════════════════════════════════════════════════════
+export const register     = (data) => api.post("/auth/register",     data);
+export const verifyEmail  = (data) => api.post("/auth/verify-email", data);
+export const resendOtp    = (data) => api.post("/auth/resend-otp",   data);
+export const login        = (data) => api.post("/auth/login",        data);
+export const verifyLogin  = (data) => api.post("/auth/verify-login", data);
+export const refreshToken = ()     => api.post("/auth/refresh");
+export const logout       = ()     => api.post("/auth/logout");
+export const getMe        = ()     => api.get("/auth/me");
+
+// ══════════════════════════════════════════════════════════════
 // 📄 RESUME ROUTES
 // ══════════════════════════════════════════════════════════════
-
-/**
- * POST /api/upload
- * IMPORTANT: The guide states the key must be exactly "resume".
- */
-export async function uploadResume(file, jobDescription = "") {
+export const uploadResume = (file, jobDescription = "") => {
   const form = new FormData();
-
-  // FIX: Field key must be "resume" according to Common Errors section.
-  form.append("resume", file); 
+  form.append("resume", file);
 
   if (jobDescription.trim()) {
-    // Standardized key for JD
     form.append("jobDescription", jobDescription.trim());
   }
 
-  return api.post("/upload", form, {
-    headers: { "Content-Type": "multipart/form-data" }, //
-  });
-}
+  return api.post("/upload", form);
+};
 
-export async function matchJob(data) {
-  return api.post("/match", data); //
-}
-
-export async function getFeedback(data) {
-  return api.post("/feedback", data); //
-}
-
-export async function getHistory() {
-  return api.get("/history"); //
-}
-
-export async function deleteHistory(id) {
-  return api.delete(`/history/${id}`); //
-}
+export const matchJob      = (data) => api.post("/match",       data);
+export const getFeedback   = (data) => api.post("/feedback",    data);
+export const getHistory    = ()     => api.get("/history");
+export const deleteHistory = (id)   => api.delete(`/history/${id}`);
 
 // ══════════════════════════════════════════════════════════════
-// 🔐 AUTH ROUTES
+// 🛠️ UTILITY
 // ══════════════════════════════════════════════════════════════
-
-export async function register(data) {
-  return api.post("/auth/register", data); //
-}
-
-export async function verifyEmail(data) {
-  return api.post("/auth/verify-email", data); //
-}
-
-export async function resendOtp(data) {
-  return api.post("/auth/resend-otp", data); //
-}
-
-export async function login(data) {
-  return api.post("/auth/login", data); //
-}
-
-export async function verifyLogin(data) {
-  return api.post("/auth/verify-login", data); //
-}
-
-export async function refreshToken() {
-  return api.post("/auth/refresh"); //
-}
-
-export async function logout() {
-  return api.post("/auth/logout"); //
-}
-
-export async function getMe() {
-  return api.get("/auth/me"); //
-}
-
-// ══════════════════════════════════════════════════════════════
-// 🛠️ UTILITY ROUTES
-// ══════════════════════════════════════════════════════════════
-
-export async function healthCheck() {
-  return api.get("/health"); //
-}
+export const healthCheck = () => api.get("/health");
 
 export default api;
