@@ -43,7 +43,7 @@ export const fetchUser = (set) => async () => {
     });
   } catch (err) {
     const status = err.status || err.response?.status;
-    if (status === 401 || status === 403) {
+    if (status === 401 || status === 403 || status === 404) {
       removeToken();
 
       set({

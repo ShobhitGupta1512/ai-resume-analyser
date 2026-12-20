@@ -43,6 +43,16 @@ const setOtp = async (user, otp, purpose) => {
   };
 };
 
+const invalidateOtp = async (user, purpose) => {
+  user.otp = {
+    code: null,
+    expiresAt: null,
+    purpose,
+    attempts: 5,
+  };
+  await user.save();
+};
+
 const validateOtp = async (user, otp, purpose) => {
   const data = user.otp;
 
@@ -51,24 +61,22 @@ const validateOtp = async (user, otp, purpose) => {
   }
 
   if (!data.expiresAt || Date.now() >= data.expiresAt.getTime()) {
-    user.clearOTP();
-    await user.save();
+    await invalidateOtp(user, purpose);
     return { status: 400, message: "OTP expired" };
   }
 
-  if (data.attempts >= 5) {
-    user.clearOTP();
-    await user.save();
+  const attempts = Number.isInteger(data.attempts) ? data.attempts : 0;
+  if (attempts >= 5) {
+    await invalidateOtp(user, purpose);
     return { status: 429, message: "Too many invalid OTP attempts" };
   }
 
-  data.attempts += 1;
+  data.attempts = attempts + 1;
   const isValid =
     /^\d{6}$/.test(String(otp)) && (await compareOTP(String(otp), data.code));
   if (!isValid) {
     if (data.attempts >= 5) {
-      user.clearOTP();
-      await user.save();
+      await invalidateOtp(user, purpose);
       return { status: 429, message: "Too many invalid OTP attempts" };
     }
 
@@ -97,16 +105,20 @@ export const registerUser = async (req, res, next) => {
     )
       return res.status(400).json({ message: "All fields required" });
 
-    const existing = await User.findOne({ email: cleanEmail }).select("+password");
+    const existing = await User.findOne({ email: cleanEmail }).select(
+      "+password"
+    );
     if (existing?.isEmailVerified)
       return res.status(409).json({ message: "User already exists" });
 
     const otp = generateOTP();
-    const user = existing || new User({
-      name: cleanName,
-      email: cleanEmail,
-      isEmailVerified: false,
-    });
+    const user =
+      existing ||
+      new User({
+        name: cleanName,
+        email: cleanEmail,
+        isEmailVerified: false,
+      });
     user.name = cleanName;
     user.password = password;
     await setOtp(user, otp, "verify_email");
@@ -209,7 +221,11 @@ export const loginUser = async (req, res, next) => {
   try {
     const { email, password } = req.body || {};
     const cleanEmail = normalizeEmail(email);
-    if (!isValidEmail(cleanEmail) || typeof password !== "string" || !password)
+    if (
+      !isValidEmail(cleanEmail) ||
+      typeof password !== "string" ||
+      !password
+    )
       return res.status(400).json({ message: "Email and password are required" });
 
     const user = await User.findOne({ email: cleanEmail }).select("+password");
@@ -316,6 +332,7 @@ export const refreshAccessToken = async (req, res, next) => {
 export const logout = async (req, res, next) => {
   try {
     const token = req.cookies?.refreshToken;
+    clearRefreshCookie(res);
 
     if (token) {
       await User.updateOne(
@@ -324,7 +341,6 @@ export const logout = async (req, res, next) => {
       );
     }
 
-    clearRefreshCookie(res);
     res.json({ message: "Logged out" });
   } catch (err) {
     next(err);
