@@ -1,0 +1,16 @@
+RILEY CHEN
+RILEY.CHEN@example.com | +1 650 555 0108
+GitHub: https://github.com/RileyChen9
+
+SUMMARY
+Experienced analyst who builds reliable data products and communicates findings to stakeholders.
+
+EDUCATION
+BACHELOR OF ENGINEERING, WESTERN INSTITUTE, 2018-2022
+
+SKILLS
+Python, SQL, Tableau, AWS
+
+EXPERIENCE
+DATA ANALYST, NORTHSTAR, 2022-PRESENT
+- Improved reporting accuracy by 25 percent.

@@ -22,29 +22,40 @@ export const fetchUser = (set) => async () => {
   const token = getToken();
 
   if (!token) {
-    set({ user: null, isAuthenticated: false });
-    return;
-  }
-
-  try {
-    set({ loading: true });
-
-    const res = await getMe();
-
-    set({
-      user: res.user,
-      isAuthenticated: true,
-      loading: false,
-    });
-  } catch (err) {
-    removeToken();
-
     set({
       user: null,
       token: null,
       isAuthenticated: false,
       loading: false,
     });
+    return;
+  }
+
+  set({ loading: true });
+
+  try {
+    const res = await getMe();
+
+    set({
+      user: res.user,
+      token: getToken(),
+      isAuthenticated: true,
+    });
+  } catch (err) {
+    const status = err.status || err.response?.status;
+    if (status === 401 || status === 403) {
+      removeToken();
+
+      set({
+        user: null,
+        token: null,
+        isAuthenticated: false,
+      });
+    } else {
+      set({ error: getErrorMessage(err) });
+    }
+  } finally {
+    set({ loading: false });
   }
 };
 
@@ -166,9 +177,13 @@ export const resendOtpAction = (set) => async (data) => {
 
 // ✅ Logout
 export const logoutUser = (set) => async () => {
+  let logoutError = null;
+
   try {
     await apiLogout();
-  } catch {}
+  } catch (err) {
+    logoutError = getErrorMessage(err);
+  }
 
   removeToken();
 
@@ -176,6 +191,7 @@ export const logoutUser = (set) => async () => {
     user: null,
     token: null,
     isAuthenticated: false,
+    error: logoutError,
   });
 };
 

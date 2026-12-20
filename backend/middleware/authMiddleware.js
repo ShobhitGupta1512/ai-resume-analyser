@@ -6,14 +6,17 @@ export const protect = async (req, res, next) => {
   try {
     const header = req.headers.authorization;
 
-    if (!header || !header.startsWith("Bearer ")) {
+    const bearerMatch =
+      typeof header === "string" ? header.match(/^Bearer\s+(\S+)$/i) : null;
+
+    if (!bearerMatch) {
       return res.status(401).json({
         success: false,
         message: "No access token provided",
       });
     }
 
-    const token = header.split(" ")[1];
+    const token = bearerMatch[1];
 
     let payload;
     try {
@@ -28,10 +31,17 @@ export const protect = async (req, res, next) => {
       });
     }
 
-req.user = {
-  id: payload.sub,
-  role: payload.role || "user",
-};
+    if (typeof payload.sub !== "string" || !payload.sub) {
+      return res.status(401).json({
+        success: false,
+        message: "Invalid access token",
+      });
+    }
+
+    req.user = {
+      id: payload.sub,
+      role: payload.role || "user",
+    };
 
     next();
   } catch (err) {

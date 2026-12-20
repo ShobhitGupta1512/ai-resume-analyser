@@ -47,15 +47,11 @@ export const generateAccessToken = (userId) => {
 };
 
 export const verifyAccessToken = (token) => {
-  try {
-    return jwt.verify(token, ACCESS_SECRET, {
-      algorithms: ["HS256"],
-      issuer: ISSUER,
-      audience: AUDIENCE,
-    });
-  } catch (err) {
-    throw new Error("Invalid or expired access token");
-  }
+  return jwt.verify(token, ACCESS_SECRET, {
+    algorithms: ["HS256"],
+    issuer: ISSUER,
+    audience: AUDIENCE,
+  });
 };
 
 // ─────────────────────────────────────────────────────────────
@@ -75,15 +71,11 @@ export const generateRefreshToken = (userId) => {
 };
 
 export const verifyRefreshToken = (token) => {
-  try {
-    return jwt.verify(token, REFRESH_SECRET, {
-      algorithms: ["HS256"],
-      issuer: ISSUER,
-      audience: AUDIENCE,
-    });
-  } catch (err) {
-    throw new Error("Invalid or expired refresh token");
-  }
+  return jwt.verify(token, REFRESH_SECRET, {
+    algorithms: ["HS256"],
+    issuer: ISSUER,
+    audience: AUDIENCE,
+  });
 };
 
 // ─────────────────────────────────────────────────────────────

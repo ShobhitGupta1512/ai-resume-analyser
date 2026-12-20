@@ -10,8 +10,9 @@ This guide describes the current implementation and its integration boundaries. 
 - Protected application pages using JWT access tokens and an HTTP-only refresh-token cookie.
 - PDF resume upload (maximum 5 MB) and text extraction.
 - Resume section and skill extraction.
-- ATS score and suggestions.
-- Job-description keyword comparison and AI feedback, with rule-based feedback as a fallback.
+- General resume-quality score and suggestions, separate from job-description compatibility.
+- Job-description keyword comparison and resume-improvement feedback, with rule-based feedback as a fallback.
+- Alternative section-heading and contextual section detection with confidence/status metadata.
 - Analysis history saved on the user's MongoDB document.
 - A dashboard UI for score, skill, and section results.
 
@@ -115,11 +116,11 @@ When omitted, the Vite proxy uses `http://localhost:5000`.
 4. The frontend stores the access token in local storage and sends it as `Authorization: Bearer <token>`. Axios sends cookies with requests and attempts a refresh after a 401 response.
 5. A signed-in user uploads a PDF and provides a target role and job description.
 6. The backend extracts text and sections, detects skills, calculates an ATS report, optionally matches job keywords, generates feedback, and saves an entry to the user's resume history.
-7. The frontend stores the response in `resumeStore` and navigates to `/dashboard`.
+7. The frontend stores the response in `resumeStore` and navigates to `/dashboard`, where the general score, section detection status, job compatibility, and improvement feedback are shown.
 
 OTP challenges are held in backend process memory. They expire after 10 minutes and are lost if the server restarts; this is not a multi-instance OTP store.
 
-The current analysis form requires a PDF, a target role, and a job description longer than 30 characters. The backend accepts PDFs up to 5 MB and rejects extracted text shorter than 50 characters; scanned/image-only PDFs are not OCR-processed.
+The current analysis form requires a PDF, a target role, and a job description longer than 30 characters. The backend accepts PDFs up to 5 MB, rejects extracted text shorter than 50 characters, and rejects text when too little can be classified as resume content. Scanned/image-only PDFs are not OCR-processed; the response explains when OCR is required.
 
 ## API overview
 
@@ -142,9 +143,9 @@ All endpoints are prefixed with `/api`. Protected endpoints require a valid acce
 
 | Method and path | Access | Input | Result |
 | --- | --- | --- | --- |
-| `POST /api/upload` | Protected | Multipart form: `resume` PDF; optional `jobDescription` text | Analysis result described below |
+| `POST /api/upload` | Protected | Multipart form: `resumeFile` PDF; optional `jobDescription` text (`resume` is accepted for older clients) | Analysis result described below |
 | `POST /api/match` | Protected | `{ sections, skillsAll?, jobDescription }` | `{ success, matchResult }` |
-| `POST /api/feedback` | Protected | `{ sections, atsScore?, matchResult?, jobDescription? }` | `{ success, feedback }` |
+| `POST /api/feedback` | Protected | `{ sections, atsScore?, matchResult?, jobDescription?, sectionDetection? }` | `{ success, feedback }` |
 | `GET /api/history` | Protected | None | `{ success, history }` |
 | `DELETE /api/history/:id` | Protected | History subdocument ID | Deletes that user's history entry |
 | `GET /api/health` | Public | None | API health and environment metadata |
@@ -157,14 +158,17 @@ Successful upload responses contain:
   message,
   filename,
   sections,
+  sectionDetection,
   skills: { grouped, all, totalCount },
-  atsScore: { totalScore, maxScore, grade, label, color, categories, suggestions },
-  matchResult,  // null when no job description is provided or matching fails
+  atsScore: { totalScore, generalScore, scoreType, maxScore, grade, label, color, categories, suggestions },
+  matchResult,  // includes jobCompatibilityScore; null without a job description
   feedback
 }
 ```
 
-`sections` contains `contact`, `summary`, `skills`, `experience`, `education`, `projects`, `certifications`, `awards`, and related extracted fields. Contact is an object; most other extracted sections are text or `null`. `matchResult` includes a score, matched/missing keywords, section scores, and suggestions. Feedback includes overall feedback, strengths, improvements, missing keywords, and quick wins.
+`sections` contains `contact`, `summary`, `skills`, `experience`, `education`, `projects`, `certifications`, `awards`, `additional`, and `languages`. Contact is an object; most other extracted sections are text or `null`. `sectionDetection` reports each section's `detected` boolean, `status` (`detected`, `not_detected`, or `needs_review`), original heading when available, confidence, detection method, word count, and extracted content. Explicit headings delimit content; contextual guesses with lower confidence are marked `needs_review`.
+
+`skills.grouped` uses `languages`, `frameworks`, `databases`, `cloud`, `tools`, `concepts`, and `softSkills`; aliases such as `JS`/`JavaScript` and `NodeJS`/`Node.js` are canonicalized and duplicates are removed. `atsScore` measures general resume quality across eight weighted dimensions totaling 100; every category includes transparent `breakdown` checks and `reasons`. `matchResult.jobCompatibilityScore` is a separate job-specific score based on recognized technical and professional requirements, with matched skills and up to 10 ranked missing skills. Feedback includes overall feedback, strengths, evidence-based improvements, missing skills, quick wins, and an optional AI summary rewrite.
 
 ## Dashboard integration contract
 
@@ -173,9 +177,9 @@ Keep the existing dashboard route and components as the integration destination:
 - The route is declared in `frontend/src/App.jsx` and protected by `ProtectedRoute`.
 - `DashboardPage` reads the current result from `frontend/src/store/resumeStore.js`.
 - The upload hook writes the result using `setResult`; dashboard components consume `atsScore`, `skills`, `sections`, `matchResult`, and `feedback`.
-- The dashboard currently displays the ATS gauge, score breakdown, skills, and extracted resume sections.
-- It currently behaves as an analysis-results dashboard, not a populated user home page: without an `atsScore` in memory, it shows an empty state.
-- Job-match and AI-feedback panels are currently placeholders. Replace or extend those panels in `DashboardPage` when integrating richer project modules.
+- The dashboard displays the general ATS gauge and score breakdown, skills, extracted section statuses, job compatibility, and improvement feedback.
+- After sign-in, the dashboard remains open before the first analysis and offers a first-analysis action. Once an analysis is available, it displays the results.
+- Resume-improvement feedback is rendered in `FeedbackPanel`, including strengths, prioritized recommendations, quick wins, missing keywords, and a copyable rewritten summary when one is returned.
 - Resume history is stored on the backend, but the dashboard does not currently fetch `/api/history` or rehydrate a selected historical result.
 - Analysis state is held in Zustand memory. A page refresh clears the active dashboard result unless persistence/history hydration is added.
 
@@ -188,15 +192,20 @@ When integrating another project:
 5. Add dashboard panels alongside the existing score, skills, and section views instead of replacing them.
 6. Verify refresh behavior, protected access, empty states, and history behavior as part of the integration.
 
-## Known integration gaps
+## Remaining integration gaps
 
-- **Analysis route naming:** `App.jsx` registers the analysis page at `/analysis`, but dashboard back/reset/empty-state controls navigate to `/analyse`. Align these paths before relying on those dashboard controls.
-- **ATS breakdown shape:** the backend currently returns five `atsScore.categories` entries, each as an object containing values such as `score` and `max`. The dashboard breakdown currently expects six categories whose values are plain numbers. Add an adapter or update the view and scoring contract together before using the category bars as authoritative.
-- **Gauge color format:** the backend returns a hex color for the score, while `ATSGauge` maps color names and falls back to blue for unrecognized values. The score and grade still display, but color mapping should be reconciled.
-- **Dashboard feature completion:** the job-match and feedback UI panels are placeholders even though the API returns those results.
-- **History hydration:** history endpoints exist, but no dashboard history-loading or selection flow is implemented.
+- Resume history endpoints exist, but the dashboard does not yet fetch `/api/history` or rehydrate a selected historical result.
+- Analysis state is held in Zustand memory, so a page refresh clears the active dashboard result unless persistence/history hydration is added.
 
 ## Validation
+
+From `backend/`, run the focused parser, PDF reconstruction, scoring, and job-matching regression tests:
+
+```powershell
+npm test
+```
+
+The backend tests include fixtures for LaTeX-style single-column, Word-style, two-column, all-caps, and alternative-heading resumes under `backend/tests/fixtures/`.
 
 From `frontend/`, run:
 

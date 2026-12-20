@@ -53,6 +53,7 @@ const SKILL_DATABASE = {
       "rest api", "restful api", "restful", "graphql", "grpc", "soap",
       "websockets", "webhooks", "oauth", "oauth2", "jwt", "api gateway",
       "microservices", "monolith", "serverless", "event-driven architecture",
+      "webrtc",
     ],
   },
 
@@ -332,6 +333,83 @@ const SKILL_DATABASE = {
   },
 };
 
+const DISPLAY_CATEGORY = {
+  programmingLanguages: "languages",
+  frontend: "frameworks",
+  backend: "frameworks",
+  databases: "databases",
+  cloudDevOps: "cloud",
+  mobileDevelopment: "frameworks",
+  aiMlDataScience: "concepts",
+  dataEngineering: "concepts",
+  cybersecurity: "concepts",
+  testingQA: "tools",
+  blockchain: "concepts",
+  gameDevelopment: "frameworks",
+  designUX: "tools",
+  projectManagement: "tools",
+  businessFinance: "concepts",
+  marketing: "concepts",
+  healthcare: "concepts",
+  legal: "concepts",
+  education: "concepts",
+  softSkills: "softSkills",
+  toolsProductivity: "tools",
+};
+
+const CATEGORY_LABELS = {
+  languages: "Languages",
+  frameworks: "Frameworks",
+  databases: "Databases",
+  cloud: "Cloud/DevOps",
+  tools: "Tools",
+  concepts: "Concepts",
+  softSkills: "Soft Skills",
+};
+
+const SKILL_ALIAS_GROUPS = {
+  javascript: ["js"],
+  "node.js": ["nodejs", "node js"],
+  react: ["reactjs", "react.js"],
+  mongodb: ["mongo"],
+  postgresql: ["postgres"],
+};
+
+const SKILL_CANONICAL = new Map();
+for (const [canonical, aliases] of Object.entries(SKILL_ALIAS_GROUPS)) {
+  SKILL_CANONICAL.set(canonical, canonical);
+  for (const alias of aliases) SKILL_CANONICAL.set(alias, canonical);
+}
+
+const SKILL_DISPLAY_NAMES = {
+  javascript: "JavaScript",
+  typescript: "TypeScript",
+  "node.js": "Node.js",
+  react: "React",
+  mongodb: "MongoDB",
+  postgresql: "PostgreSQL",
+  fastapi: "FastAPI",
+  github: "GitHub",
+  webrtc: "WebRTC",
+  html5: "HTML5",
+};
+
+const normalizeSkillKey = (skill) =>
+  String(skill || "").toLowerCase().replace(/\s+/g, " ").trim();
+
+export function canonicalizeSkill(skill) {
+  const normalized = normalizeSkillKey(skill);
+  return SKILL_CANONICAL.get(normalized) || normalized;
+}
+
+export function getSkillAliases(skill) {
+  const canonical = canonicalizeSkill(skill);
+  return [
+    canonical,
+    ...(SKILL_ALIAS_GROUPS[canonical] || []),
+  ];
+}
+
 // ─── EXTRACTOR FUNCTION ────────────────────────────────────────────────────────
 
 /**
@@ -349,39 +427,44 @@ export const extractSkills = (resumeText) => {
     return { grouped: {}, all: [], totalCount: 0 };
   }
 
-  const lowerText = resumeText.toLowerCase();
-  const grouped = {};
+  const searchableText = resumeText.normalize("NFKC");
+  const groupedSkills = new Map();
   const allFound = new Set();
 
   for (const [categoryKey, category] of Object.entries(SKILL_DATABASE)) {
-    const found = [];
+    const outputCategory = DISPLAY_CATEGORY[categoryKey];
+    if (!outputCategory) continue;
+    if (!groupedSkills.has(outputCategory)) groupedSkills.set(outputCategory, new Set());
+    const found = groupedSkills.get(outputCategory);
 
     for (const skill of category.skills) {
-      // Use word boundary matching for short skills to avoid false positives
-      // e.g. "r" should not match inside "react"
-      const escapedSkill = skill.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-      const pattern =
-        skill.length <= 3
-          ? new RegExp(`(?<![a-z0-9])${escapedSkill}(?![a-z0-9])`, "i")
-          : new RegExp(`(?<![a-z])${escapedSkill}(?![a-z])`, "i");
+      const canonical = canonicalizeSkill(skill);
+      const aliases = [
+        skill,
+        ...(SKILL_ALIAS_GROUPS[canonical] || []),
+      ];
+      const matched = aliases.some((alias) => {
+        const escaped = alias.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        return new RegExp(`(?<![a-z0-9])${escaped}(?![a-z0-9])`, "i")
+          .test(searchableText);
+      });
+      if (!matched) continue;
 
-      if (pattern.test(lowerText)) {
-        // Store in original casing (capitalize known acronyms)
-        const displaySkill = formatSkillName(skill);
-        if (!allFound.has(displaySkill)) {
-          found.push(displaySkill);
-          allFound.add(displaySkill);
-        }
-      }
-    }
-
-    if (found.length > 0) {
-      grouped[categoryKey] = {
-        label: category.label,
-        skills: found,
-      };
+      const displaySkill = SKILL_DISPLAY_NAMES[canonical] || formatSkillName(canonical);
+      if (allFound.has(displaySkill)) continue;
+      found.add(displaySkill);
+      allFound.add(displaySkill);
     }
   }
+
+  const grouped = Object.fromEntries(
+    [...groupedSkills.entries()]
+      .filter(([, skills]) => skills.size > 0)
+      .map(([category, skills]) => [
+        category,
+        { label: CATEGORY_LABELS[category], skills: [...skills] },
+      ])
+  );
 
   return {
     grouped,

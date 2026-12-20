@@ -10,11 +10,11 @@ import AnalysisPage from "./pages/AnalysisPage"
 import NotFound from "./pages/NotFound"
 
 function App() {
-  const fetchUser = useAuthStore((state) => state.fetchUser)
+  const initAuth = useAuthStore((state) => state.initAuth)
 
   useEffect(() => {
-    fetchUser() // 🔥 auto login on refresh
-  }, [])
+    initAuth()
+  }, [initAuth])
 
   return (
     <BrowserRouter>

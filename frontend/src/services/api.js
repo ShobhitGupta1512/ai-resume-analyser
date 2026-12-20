@@ -1,4 +1,5 @@
 import axios from "axios";
+import { getToken, removeToken, saveToken } from "../store/auth/authHelpers";
 
 // ══════════════════════════════════════════════════════════════
 // 🌐 Base Axios Client
@@ -16,7 +17,7 @@ const api = axios.create({
 // ══════════════════════════════════════════════════════════════
 api.interceptors.request.use(
   (config) => {
-    const token = localStorage.getItem("accessToken");
+    const token = getToken();
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
     }
@@ -51,9 +52,17 @@ api.interceptors.response.use(
     }
 
     const originalRequest = error.config;
+    const isAuthRequest = /\/auth\/(register|verify-email|resend-otp|login|verify-login|refresh|logout)(?:[/?]|$)/.test(
+      originalRequest?.url || ""
+    );
 
     // ── Silent token refresh on 401 ──────────────────────────
-    if (error.response.status === 401 && !originalRequest._retry) {
+    if (
+      error.response.status === 401 &&
+      originalRequest &&
+      !isAuthRequest &&
+      !originalRequest._retry
+    ) {
       originalRequest._retry = true;
 
       // If a refresh is already in flight, queue this request
@@ -79,7 +88,7 @@ api.interceptors.response.use(
         );
         const { accessToken } = res.data;
 
-        localStorage.setItem("accessToken", accessToken);
+        saveToken(accessToken);
         api.defaults.headers.common.Authorization = `Bearer ${accessToken}`;
         processQueue(null, accessToken);
 
@@ -87,7 +96,7 @@ api.interceptors.response.use(
         return api(originalRequest);
       } catch (refreshError) {
         processQueue(refreshError, null);
-        localStorage.removeItem("accessToken");
+        removeToken();
         window.location.href = "/";  // back to landing — re-auth via modal
         return Promise.reject(refreshError);
       } finally {
@@ -127,7 +136,7 @@ export const getMe        = ()     => api.get("/auth/me");
 // ══════════════════════════════════════════════════════════════
 export const uploadResume = (file, jobDescription = "") => {
   const form = new FormData();
-  form.append("resume", file);
+  form.append("resumeFile", file);
 
   if (jobDescription.trim()) {
     form.append("jobDescription", jobDescription.trim());

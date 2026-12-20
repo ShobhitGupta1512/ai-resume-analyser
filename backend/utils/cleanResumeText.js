@@ -1,73 +1,30 @@
 /**
  * cleanResumeText.js
  *
- * Basic structural cleaning only (safe regex operations).
- * For merged-word repair, use cleanResumeTextWithAI() instead.
+ * Normalize extracted PDF text without rewriting words or changing casing.
  */
 
 export const cleanResumeText = (text) => {
-  let cleaned = text;
+  if (typeof text !== "string") {
+    throw new TypeError("cleanResumeText: input must be a string.");
+  }
 
-  // 1. Normalize line endings
-  cleaned = cleaned.replace(/\r\n/g, "\n").replace(/\r/g, "\n");
-
-  // 2. Fix PDF ligatures and unicode artifacts
-  cleaned = cleaned
-    .replace(/ﬁ/g, "fi").replace(/ﬂ/g, "fl").replace(/ﬀ/g, "ff")
-    .replace(/ﬃ/g, "ffi").replace(/ﬄ/g, "ffl")
-    .replace(/\u2019/g, "'").replace(/\u2018/g, "'")
-    .replace(/\u201C/g, '"').replace(/\u201D/g, '"')
-    .replace(/\u2013/g, "-").replace(/\u2014/g, " | ")
-    .replace(/\u00A0/g, " ");
-
-  // 3. Remove non-printable characters (keep newlines, tabs, standard chars)
-  cleaned = cleaned.replace(/[^\x09\x0A\x20-\x7E\u00A1-\uFFFF]/g, "");
-
-  // 4. Fix camelCase splits ONLY (safe — only splits on uppercase boundaries)
-  //    e.g. "withStrong" → "with Strong"
-  cleaned = cleaned.replace(/([a-z])([A-Z])/g, "$1 $2");
-
-  // 5. Fix letter+digit / digit+letter merges
-  //    e.g. "Aug2023" → "Aug 2023", "7.92/10CGPA" → "7.92/10 CGPA"
-  cleaned = cleaned.replace(/([a-zA-Z])([0-9])/g, "$1 $2");
-  cleaned = cleaned.replace(/([0-9])([a-zA-Z])/g, "$1 $2");
-
-  // 6. Fix bullet/dash merged with text (e.g. "- Builtafull" → "- Built a full")
-  cleaned = cleaned.replace(/^([–\-•●▪◦*])([^\s])/gm, "$1 $2");
-
-  // 7. Remove lines that are only punctuation/symbols
-  cleaned = cleaned.replace(/^[\s\-–•●▪◦*]+$/gm, "");
-
-  // 8. Collapse multiple spaces (not newlines)
-  cleaned = cleaned.replace(/[ \t]+/g, " ");
-
-  // 9. Rejoin section headers broken across lines by PDF parser
-  //    e.g. "Career\n\nObjective" → "Career Objective"
-  cleaned = cleaned.replace(/\bCareer\s*\n+\s*Objective\b/gi, "Career Objective");
-  cleaned = cleaned.replace(/\bTechnical\s*\n+\s*Skills\b/gi, "Technical Skills");
-  cleaned = cleaned.replace(/\bAchievements\s*&?\s*\n+\s*Activities\b/gi, "Achievements & Activities");
-  cleaned = cleaned.replace(/\bAdditional\s*\n+\s*Information\b/gi, "Additional Information");
-
-  // 10. Insert section headers on their own lines
-  const sections = [
-    "Career Objective", "Technical Skills", "Projects", "Education",
-    "Achievements & Activities", "Achievements", "Activities",
-    "Additional Information", "Languages", "Interests",
-    "Work Experience", "Experience", "Certifications", "Skills",
-    "Summary", "Objective", "Publications", "References",
-  ];
-  sections.forEach((section) => {
-    const regex = new RegExp(`(${section})`, "gi");
-    cleaned = cleaned.replace(regex, "\n\n$1");
-  });
-
-  // 11. Collapse 3+ newlines → 2
-  cleaned = cleaned.replace(/\n{3,}/g, "\n\n");
-
-  // 12. Trim each line
-  cleaned = cleaned.split("\n").map((l) => l.trim()).join("\n");
-
-  return cleaned.trim();
+  return text
+    .normalize("NFKC")
+    .replace(/\r\n?/g, "\n")
+    .replace(/[\u200B-\u200F\u202A-\u202E\u2060\uFEFF\u00AD]/g, "")
+    .replace(/([a-z])-\n(?=[a-z])/g, "$1")
+    .replace(/[\u2022\u2023\u25E6\u2043\u2219\u25AA\u25CF]/g, "•")
+    .replace(/^•(?=\S)/gm, "• ")
+    .replace(/[ \t]*\n[ \t]*/g, "\n")
+    .replace(/[ \t]+/g, " ")
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "")
+    .replace(/^[ \t]*[•*-][ \t]*$/gm, "")
+    .replace(/\n{3,}/g, "\n\n")
+    .split("\n")
+    .map((line) => line.trim())
+    .join("\n")
+    .trim();
 };
 
 

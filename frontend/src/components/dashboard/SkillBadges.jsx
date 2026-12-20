@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { motion } from 'framer-motion'
+import { motion as Motion } from 'framer-motion'
 
 // ─── Category colour + icon mapping ──────────────────────────────────────────
 const CATEGORY_STYLE = {
@@ -8,7 +8,8 @@ const CATEGORY_STYLE = {
   databases:     { accent: '#00E5A0', bg: 'rgba(0,229,160,0.08)',   border: 'rgba(0,229,160,0.2)',  icon: '▦',    label: 'Databases'      },
   cloud:         { accent: '#F59E0B', bg: 'rgba(245,158,11,0.08)',  border: 'rgba(245,158,11,0.2)', icon: '☁',    label: 'Cloud & DevOps' },
   tools:         { accent: '#FB7185', bg: 'rgba(251,113,133,0.08)', border: 'rgba(251,113,133,0.2)',icon: '⚙',    label: 'Tools'          },
-  soft:          { accent: '#34D399', bg: 'rgba(52,211,153,0.08)',  border: 'rgba(52,211,153,0.2)', icon: '◈',    label: 'Soft Skills'    },
+  concepts:      { accent: '#F59E0B', bg: 'rgba(245,158,11,0.08)',  border: 'rgba(245,158,11,0.2)', icon: '◇',  label: 'Concepts'       },
+  softSkills:    { accent: '#34D399', bg: 'rgba(52,211,153,0.08)',  border: 'rgba(52,211,153,0.2)', icon: '◈',  label: 'Soft Skills'    },
   // fallback for any unexpected key from the API
   other:         { accent: '#94A3B8', bg: 'rgba(148,163,184,0.08)', border: 'rgba(148,163,184,0.2)',icon: '◆',    label: 'Other'          },
 }
@@ -17,12 +18,17 @@ function getStyle(key) {
   return CATEGORY_STYLE[key] ?? CATEGORY_STYLE.other
 }
 
+function getGroupSkills(group) {
+  if (Array.isArray(group)) return group
+  return Array.isArray(group?.skills) ? group.skills : []
+}
+
 // ─── Single skill chip ────────────────────────────────────────────────────────
 function SkillChip({ name, accent, bg, border, delay, inView }) {
   const [hovered, setHovered] = useState(false)
 
   return (
-    <motion.span
+    <Motion.span
       initial={{ opacity: 0, scale: 0.75, y: 8 }}
       animate={inView ? { opacity: 1, scale: 1, y: 0 } : {}}
       transition={{ duration: 0.35, delay, ease: [0.16, 1, 0.3, 1] }}
@@ -48,7 +54,7 @@ function SkillChip({ name, accent, bg, border, delay, inView }) {
       }}
     >
       {name}
-    </motion.span>
+    </Motion.span>
   )
 }
 
@@ -59,7 +65,7 @@ function CategoryGroup({ categoryKey, skills, groupIndex, inView }) {
   if (!skills || skills.length === 0) return null
 
   return (
-    <motion.div
+    <Motion.div
       initial={{ opacity: 0, y: 16 }}
       animate={inView ? { opacity: 1, y: 0 } : {}}
       transition={{ duration: 0.45, delay: groupIndex * 0.07, ease: [0.16, 1, 0.3, 1] }}
@@ -124,7 +130,7 @@ function CategoryGroup({ categoryKey, skills, groupIndex, inView }) {
           />
         ))}
       </div>
-    </motion.div>
+    </Motion.div>
   )
 }
 
@@ -154,11 +160,15 @@ export default function SkillBadges({ skills }) {
   const totalCount = skills?.totalCount ?? 0
 
   // Ordered category keys (only those with skills)
-  const ORDER = ['languages', 'frameworks', 'databases', 'cloud', 'tools', 'soft']
-  const activeKeys = ORDER.filter(k => grouped[k]?.length > 0)
-  // also surface any unexpected keys from the API
-  const extraKeys  = Object.keys(grouped).filter(k => !ORDER.includes(k) && grouped[k]?.length > 0)
-  const allKeys    = [...activeKeys, ...extraKeys]
+  const ORDER = ['languages', 'frameworks', 'databases', 'cloud', 'tools', 'concepts', 'softSkills']
+  const activeKeys = ORDER.filter(k => getGroupSkills(grouped[k]).length > 0)
+  const extraKeys = Object.keys(grouped).filter(
+    (key) => !ORDER.includes(key) && getGroupSkills(grouped[key]).length > 0
+  )
+  const allKeys = [...activeKeys, ...(extraKeys.length ? ['other'] : [])]
+  const getDisplayedSkills = (key) => key === 'other'
+    ? [...new Set(extraKeys.flatMap((extraKey) => getGroupSkills(grouped[extraKey])))]
+    : getGroupSkills(grouped[key])
 
   const displayKeys = filter === 'all' ? allKeys : [filter]
 
@@ -209,7 +219,7 @@ export default function SkillBadges({ skills }) {
           </div>
 
           {/* Total count chip */}
-          <motion.div
+          <Motion.div
             initial={{ opacity: 0, scale: 0.8 }}
             animate={inView ? { opacity: 1, scale: 1 } : {}}
             transition={{ duration: 0.4, delay: 0.1 }}
@@ -237,12 +247,12 @@ export default function SkillBadges({ skills }) {
             }}>
               skills
             </span>
-          </motion.div>
+          </Motion.div>
         </div>
 
         {/* ── Filter tabs ── */}
         {allKeys.length > 1 && (
-          <motion.div
+          <Motion.div
             initial={{ opacity: 0, y: 6 }}
             animate={inView ? { opacity: 1, y: 0 } : {}}
             transition={{ duration: 0.4, delay: 0.15 }}
@@ -280,7 +290,7 @@ export default function SkillBadges({ skills }) {
                 </button>
               )
             })}
-          </motion.div>
+          </Motion.div>
         )}
 
         {/* ── Category groups ── */}
@@ -292,7 +302,7 @@ export default function SkillBadges({ skills }) {
             <CategoryGroup
               key={key}
               categoryKey={key}
-              skills={grouped[key]}
+              skills={getDisplayedSkills(key)}
               groupIndex={i}
               inView={inView}
             />

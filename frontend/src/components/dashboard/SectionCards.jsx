@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { motion, AnimatePresence } from 'framer-motion'
+import { motion as Motion, AnimatePresence } from 'framer-motion'
 
 // ─── Section metadata ─────────────────────────────────────────────────────────
 const SECTION_META = {
@@ -12,6 +12,7 @@ const SECTION_META = {
   certifications:   { label: 'Certifications',     icon: '✦', accent: '#34D399', priority: 7 },
   awards:           { label: 'Awards',             icon: '◉', accent: '#F59E0B', priority: 8 },
   additional:       { label: 'Additional',         icon: '◇', accent: '#94A3B8', priority: 9 },
+  languages:        { label: 'Languages',          icon: '文', accent: '#60A5FA', priority: 10 },
 }
 
 function getMeta(key) {
@@ -123,15 +124,23 @@ function SectionContent({ value }) {
 }
 
 // ─── Single collapsible card ──────────────────────────────────────────────────
-function SectionCard({ sectionKey, value, index, inView, defaultOpen }) {
+function SectionCard({ sectionKey, value, detection, index, inView, defaultOpen }) {
   const [open, setOpen] = useState(defaultOpen ?? false)
   const meta   = getMeta(sectionKey)
-  const words  = wordCount(typeof value === 'string' ? value : JSON.stringify(value))
+  const words  = detection?.wordCount ??
+    wordCount(typeof value === 'string' ? value : JSON.stringify(value))
   const prev   = typeof value === 'string' ? preview(value) : ''
   const filled = hasContent(value)
+  const status = detection?.status ||
+    (filled ? 'detected' : 'not_detected')
+  const statusStyle = {
+    detected: { label: 'Detected', color: '#00E5A0', background: 'rgba(0,229,160,0.1)' },
+    needs_review: { label: 'Needs review', color: '#FFB800', background: 'rgba(255,184,0,0.1)' },
+    not_detected: { label: 'Not detected', color: '#94A3B8', background: 'rgba(255,255,255,0.05)' },
+  }[status] || { label: 'Needs review', color: '#FFB800', background: 'rgba(255,184,0,0.1)' }
 
   return (
-    <motion.div
+    <Motion.div
       initial={{ opacity: 0, y: 20 }}
       animate={inView ? { opacity: 1, y: 0 } : {}}
       transition={{ duration: 0.45, delay: index * 0.07, ease: [0.16, 1, 0.3, 1] }}
@@ -188,37 +197,20 @@ function SectionCard({ sectionKey, value, index, inView, defaultOpen }) {
               </span>
 
               {/* Status badge */}
-              {filled ? (
-                <span style={{
-                  fontFamily: 'var(--font-mono, monospace)',
-                  fontSize: '0.58rem',
-                  fontWeight: 600,
-                  letterSpacing: '0.08em',
-                  textTransform: 'uppercase',
-                  padding: '2px 7px',
-                  borderRadius: '999px',
-                  background: `${meta.accent}15`,
-                  border: `1px solid ${meta.accent}30`,
-                  color: meta.accent,
+              <span style={{
+                fontFamily: 'var(--font-mono, monospace)',
+                fontSize: '0.58rem',
+                fontWeight: 600,
+                letterSpacing: '0.08em',
+                textTransform: 'uppercase',
+                padding: '2px 7px',
+                borderRadius: '999px',
+                background: statusStyle.background,
+                border: `1px solid ${statusStyle.color}40`,
+                color: statusStyle.color,
                 }}>
-                  ✓ detected
-                </span>
-              ) : (
-                <span style={{
-                  fontFamily: 'var(--font-mono, monospace)',
-                  fontSize: '0.58rem',
-                  fontWeight: 600,
-                  letterSpacing: '0.08em',
-                  textTransform: 'uppercase',
-                  padding: '2px 7px',
-                  borderRadius: '999px',
-                  background: 'rgba(255,77,106,0.08)',
-                  border: '1px solid rgba(255,77,106,0.2)',
-                  color: '#FF4D6A',
-                }}>
-                  missing
-                </span>
-              )}
+                {statusStyle.label}
+              </span>
 
               {/* Word count */}
               {filled && words > 0 && (
@@ -247,11 +239,32 @@ function SectionCard({ sectionKey, value, index, inView, defaultOpen }) {
                 {prev}
               </p>
             )}
+            {detection?.originalHeading && (
+              <p style={{
+                margin: '4px 0 0',
+                color: 'rgba(255,255,255,0.42)',
+                fontSize: '0.66rem',
+              }}>
+                Original heading: {detection.originalHeading}
+              </p>
+            )}
+            {detection?.confidence > 0 && (
+              <p style={{
+                margin: '4px 0 0',
+                color: detection.method === 'semantic_context'
+                  ? 'rgba(255,184,0,0.72)'
+                  : 'rgba(255,255,255,0.42)',
+                fontSize: '0.66rem',
+              }}>
+                {detection.method === 'semantic_context' ? 'Inferred from content' : 'Heading detected'}
+                {' · '}{Math.round(detection.confidence * 100)}% confidence
+              </p>
+            )}
           </div>
 
           {/* Chevron */}
           {filled && (
-            <motion.div
+            <Motion.div
               animate={{ rotate: open ? 180 : 0 }}
               transition={{ duration: 0.25 }}
               style={{
@@ -262,14 +275,14 @@ function SectionCard({ sectionKey, value, index, inView, defaultOpen }) {
               }}
             >
               ▼
-            </motion.div>
+            </Motion.div>
           )}
         </div>
 
         {/* ── Expanded content ── */}
         <AnimatePresence initial={false}>
           {open && filled && (
-            <motion.div
+            <Motion.div
               key="content"
               initial={{ height: 0, opacity: 0 }}
               animate={{ height: 'auto', opacity: 1 }}
@@ -286,11 +299,11 @@ function SectionCard({ sectionKey, value, index, inView, defaultOpen }) {
               <div style={{ padding: '16px 18px 18px' }}>
                 <SectionContent value={value} />
               </div>
-            </motion.div>
+            </Motion.div>
           )}
         </AnimatePresence>
       </div>
-    </motion.div>
+    </Motion.div>
   )
 }
 
@@ -300,7 +313,7 @@ function SectionCard({ sectionKey, value, index, inView, defaultOpen }) {
  * Props:
  *   sections: { contact, summary, skills, experience, education, projects, certifications, awards, additional }
  */
-export default function SectionCards({ sections }) {
+export default function SectionCards({ sections, sectionDetection }) {
   const ref    = useRef(null)
   const [inView, setInView] = useState(false)
   const [expandAll, setExpandAll] = useState(false)
@@ -319,15 +332,30 @@ export default function SectionCards({ sections }) {
   const secs = sections ?? {}
 
   // Sort by priority, filled sections first
-  const sorted = Object.entries(secs)
-    .map(([key, value]) => ({ key, value, meta: getMeta(key), filled: hasContent(value) }))
+  const sectionEntries = Object.keys(SECTION_META).map((key) => [
+    key,
+    Object.prototype.hasOwnProperty.call(secs, key) ? secs[key] : null,
+  ])
+  const sorted = sectionEntries
+    .map(([key, value]) => ({
+      key,
+      value,
+      meta: getMeta(key),
+      filled: hasContent(value),
+      detection: sectionDetection?.[key],
+      status: sectionDetection?.[key]?.status || (hasContent(value) ? 'detected' : 'not_detected'),
+    }))
     .sort((a, b) => {
-      if (a.filled !== b.filled) return a.filled ? -1 : 1
+      const statusOrder = { detected: 0, needs_review: 1, not_detected: 2 }
+      if (statusOrder[a.status] !== statusOrder[b.status]) {
+        return statusOrder[a.status] - statusOrder[b.status]
+      }
       return a.meta.priority - b.meta.priority
     })
 
-  const filledCount  = sorted.filter(s => s.filled).length
-  const missingCount = sorted.filter(s => !s.filled).length
+  const detectedCount = sorted.filter((section) => section.status === 'detected').length
+  const reviewCount = sorted.filter((section) => section.status === 'needs_review').length
+  const missingCount = sorted.filter((section) => section.status === 'not_detected').length
 
   return (
     <div ref={ref} style={{ width: '100%' }}>
@@ -386,8 +414,20 @@ export default function SectionCards({ sections }) {
                 border: '1px solid rgba(0,229,160,0.2)',
                 color: '#00E5A0',
               }}>
-                {filledCount} found
+                {detectedCount} detected
               </span>
+              {reviewCount > 0 && (
+                <span style={{
+                  fontFamily: 'var(--font-mono, monospace)',
+                  fontSize: '0.62rem', letterSpacing: '0.06em',
+                  padding: '3px 8px', borderRadius: '999px',
+                  background: 'rgba(255,184,0,0.1)',
+                  border: '1px solid rgba(255,184,0,0.2)',
+                  color: '#FFB800',
+                }}>
+                  {reviewCount} review
+                </span>
+              )}
               {missingCount > 0 && (
                 <span style={{
                   fontFamily: 'var(--font-mono, monospace)',
@@ -427,11 +467,12 @@ export default function SectionCards({ sections }) {
           display: 'flex', flexDirection: 'column', gap: '8px',
           position: 'relative', zIndex: 1,
         }}>
-          {sorted.map(({ key, value }, i) => (
+          {sorted.map(({ key, value, detection }, i) => (
             <SectionCard
               key={key}
               sectionKey={key}
               value={value}
+              detection={detection}
               index={i}
               inView={inView}
               defaultOpen={expandAll}

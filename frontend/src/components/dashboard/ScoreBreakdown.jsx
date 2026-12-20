@@ -1,15 +1,19 @@
 import { useEffect, useRef, useState } from 'react'
-import { motion } from 'framer-motion'
+import { motion as Motion } from 'framer-motion'
 
 // ─── Category metadata ────────────────────────────────────────────────────────
 // Maps each category key from atsScore.categories to a display label + icon char
 const CATEGORY_META = {
-  completeness: { label: 'Completeness',  icon: '◈', weight: 20 },
-  skills:       { label: 'Skills',        icon: '◆', weight: 20 },
-  summary:      { label: 'Summary',       icon: '◉', weight: 15 },
-  experience:   { label: 'Experience',    icon: '▲', weight: 20 },
-  keywords:     { label: 'Keywords',      icon: '⬡', weight: 15 },
-  formatting:   { label: 'Formatting',    icon: '▣', weight: 10 },
+  contact: { label: 'Contact information', icon: '◎', weight: 10 },
+  summary: { label: 'Professional summary', icon: '◉', weight: 10 },
+  education: { label: 'Education', icon: '◆', weight: 10 },
+  skills: { label: 'Technical skills', icon: '◆', weight: 15 },
+  experience: { label: 'Experience', icon: '▲', weight: 15 },
+  projects: { label: 'Projects', icon: '▣', weight: 15 },
+  certificationsAchievements: { label: 'Certifications & achievements', icon: '✦', weight: 10 },
+  formatting: { label: 'Formatting & readability', icon: '▣', weight: 15 },
+  completeness: { label: 'Completeness', icon: '◈', weight: 20 },
+  keywords: { label: 'Keywords', icon: '⬡', weight: 15 },
 }
 
 // Colour ramp based on score percentage (score / weight)
@@ -30,13 +34,13 @@ function scoreLabel(score, weight) {
 }
 
 // ─── Single animated bar row ──────────────────────────────────────────────────
-function BarRow({ categoryKey, score, weight, label, icon, index, inView }) {
-  const pct    = Math.min(score / weight, 1)
+function BarRow({ score, weight, label, icon, index, inView, reasons }) {
+  const pct    = weight > 0 ? Math.min(score / weight, 1) : 0
   const colors = barColor(score, weight)
   const status = scoreLabel(score, weight)
 
   return (
-    <motion.div
+    <Motion.div
       initial={{ opacity: 0, x: -18 }}
       animate={inView ? { opacity: 1, x: 0 } : {}}
       transition={{ duration: 0.5, delay: index * 0.08, ease: [0.16, 1, 0.3, 1] }}
@@ -117,7 +121,7 @@ function BarRow({ categoryKey, score, weight, label, icon, index, inView }) {
         overflow: 'hidden',
       }}>
         {/* Animated fill */}
-        <motion.div
+        <Motion.div
           initial={{ width: 0 }}
           animate={inView ? { width: `${pct * 100}%` } : { width: 0 }}
           transition={{ duration: 0.9, delay: index * 0.08 + 0.15, ease: [0.16, 1, 0.3, 1] }}
@@ -131,7 +135,7 @@ function BarRow({ categoryKey, score, weight, label, icon, index, inView }) {
         />
 
         {/* Shimmer sweep — plays once after fill */}
-        <motion.div
+        <Motion.div
           initial={{ x: '-100%', opacity: 0 }}
           animate={inView ? { x: '400%', opacity: [0, 0.6, 0] } : {}}
           transition={{
@@ -163,7 +167,18 @@ function BarRow({ categoryKey, score, weight, label, icon, index, inView }) {
           }} />
         ))}
       </div>
-    </motion.div>
+
+      {reasons.length > 0 && (
+        <details style={{ color: 'var(--text-muted, rgba(255,255,255,0.42))', fontSize: '0.68rem' }}>
+          <summary style={{ cursor: 'pointer', width: 'fit-content' }}>Why this score</summary>
+          <ul style={{ display: 'grid', gap: '4px', margin: '7px 0 0', paddingLeft: '18px', lineHeight: 1.5 }}>
+            {reasons.map((reason, reasonIndex) => (
+              <li key={`${reasonIndex}-${reason}`}>{reason}</li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </Motion.div>
   )
 }
 
@@ -194,13 +209,26 @@ export default function ScoreBreakdown({ atsScore }) {
   const suggestions = atsScore?.suggestions ?? []
 
   // Build ordered rows
-  const rows = Object.entries(CATEGORY_META).map(([key, meta]) => ({
-    key,
-    score:  Math.round(categories[key] ?? 0),
-    weight: meta.weight,
-    label:  meta.label,
-    icon:   meta.icon,
-  }))
+  const rows = Object.entries(categories).map(([key, category]) => {
+    const meta = CATEGORY_META[key] || {
+      label: key.replace(/([A-Z])/g, ' $1').replace(/^./, char => char.toUpperCase()),
+      icon: '◆',
+      weight: 0,
+    }
+    const score = typeof category === 'number' ? category : category?.score ?? 0
+    const weight = typeof category === 'object'
+      ? category?.max ?? category?.weight ?? meta.weight
+      : meta.weight
+
+    return {
+      key,
+      score: Math.max(0, Math.round(score)),
+      weight: Math.max(0, Math.round(weight)),
+      label: meta.label,
+      icon: meta.icon,
+      reasons: Array.isArray(category?.reasons) ? category.reasons : [],
+    }
+  }).filter((row) => row.weight > 0)
 
   return (
     <div ref={ref} style={{ width: '100%' }}>
@@ -246,12 +274,12 @@ export default function ScoreBreakdown({ atsScore }) {
               color: 'var(--text-primary, #fff)',
               margin: 0,
             }}>
-              6 ATS Categories
+              {rows.length} ATS Dimensions
             </h2>
           </div>
 
           {/* Total score chip */}
-          <motion.div
+          <Motion.div
             initial={{ opacity: 0, scale: 0.8 }}
             animate={inView ? { opacity: 1, scale: 1 } : {}}
             transition={{ duration: 0.4, delay: 0.1 }}
@@ -280,7 +308,7 @@ export default function ScoreBreakdown({ atsScore }) {
             }}>
               / 100
             </span>
-          </motion.div>
+          </Motion.div>
         </div>
 
         {/* Bars */}
@@ -291,13 +319,13 @@ export default function ScoreBreakdown({ atsScore }) {
           {rows.map((row, i) => (
             <BarRow
               key={row.key}
-              categoryKey={row.key}
               score={row.score}
               weight={row.weight}
               label={row.label}
               icon={row.icon}
               index={i}
               inView={inView}
+              reasons={row.reasons}
             />
           ))}
         </div>
@@ -314,7 +342,7 @@ export default function ScoreBreakdown({ atsScore }) {
 
         {/* Suggestions */}
         {suggestions.length > 0 && (
-          <motion.div
+          <Motion.div
             initial={{ opacity: 0, y: 8 }}
             animate={inView ? { opacity: 1, y: 0 } : {}}
             transition={{ duration: 0.5, delay: 0.6 }}
@@ -331,7 +359,7 @@ export default function ScoreBreakdown({ atsScore }) {
             </p>
             <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: '7px' }}>
               {suggestions.map((s, i) => (
-                <motion.li
+                <Motion.li
                   key={i}
                   initial={{ opacity: 0, x: -10 }}
                   animate={inView ? { opacity: 1, x: 0 } : {}}
@@ -352,10 +380,10 @@ export default function ScoreBreakdown({ atsScore }) {
                     marginTop: '5px',
                   }} />
                   {s}
-                </motion.li>
+                </Motion.li>
               ))}
             </ul>
-          </motion.div>
+          </Motion.div>
         )}
       </div>
     </div>

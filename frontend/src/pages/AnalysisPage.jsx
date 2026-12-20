@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { motion, AnimatePresence } from 'framer-motion'
+import { motion as Motion, AnimatePresence } from 'framer-motion'
 import { useNavigate } from 'react-router-dom'
 import { ArrowLeft, FileText, ArrowRight, Lock } from 'lucide-react'
 import ATSGauge from "../components/dashboard/ATSGauge";
@@ -99,7 +99,7 @@ export default function AnalysisPage() {
       }}>
 
         {/* Header */}
-        <motion.div
+        <Motion.div
           initial={{ opacity: 0, y: 24 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
@@ -117,13 +117,13 @@ export default function AnalysisPage() {
             fontFamily: 'var(--font-body)',
             fontSize: '0.95rem', color: 'var(--text-secondary)', lineHeight: 1.7,
           }}>
-            Complete all three steps for a fully targeted ATS score,
-            keyword gap analysis, and AI-powered feedback.
+            Complete all three steps for a general resume-quality score,
+            job-specific compatibility, and evidence-based feedback.
           </p>
-        </motion.div>
+        </Motion.div>
 
         {/* 3-step progress tracker */}
-        <motion.div
+        <Motion.div
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.1, duration: 0.5 }}
@@ -136,7 +136,7 @@ export default function AnalysisPage() {
           ].map((step, i) => (
             <div key={step.label} style={{ display: 'flex', alignItems: 'center', flex: 1 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '7px', flex: 1 }}>
-                <motion.div
+                <Motion.div
                   animate={{
                     background:  step.done ? 'var(--accent-green)' : 'var(--bg-elevated)',
                     borderColor: step.done ? 'var(--accent-green)' : 'var(--border-default)',
@@ -150,7 +150,7 @@ export default function AnalysisPage() {
                   }}
                 >
                   {step.done && (
-                    <motion.div
+                    <Motion.div
                       initial={{ scale: 0 }} animate={{ scale: 1 }}
                       style={{
                         width: '8px', height: '8px',
@@ -158,7 +158,7 @@ export default function AnalysisPage() {
                       }}
                     />
                   )}
-                </motion.div>
+                </Motion.div>
                 <span style={{
                   fontFamily: 'var(--font-body)', fontSize: '0.73rem',
                   color: step.done ? 'var(--accent-green)' : 'var(--text-muted)',
@@ -176,20 +176,20 @@ export default function AnalysisPage() {
               )}
             </div>
           ))}
-        </motion.div>
+        </Motion.div>
 
         {/* Step 01 — Upload */}
-        <motion.div
+        <Motion.div
           initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.15, duration: 0.6 }}
           style={{ marginBottom: '20px' }}
         >
           <StepLabel number="01" label="Upload Resume" done={!!file} />
           <DropZone onFileSelect={setFile} disabled={isLoading} />
-        </motion.div>
+        </Motion.div>
 
         {/* Step 02 — Role + Job Description */}
-        <motion.div
+        <Motion.div
           initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.25, duration: 0.6 }}
           style={{ marginBottom: '28px' }}
@@ -205,12 +205,12 @@ export default function AnalysisPage() {
             onJobDescChange={setJobDesc}
             disabled={isLoading}
           />
-        </motion.div>
+        </Motion.div>
 
         {/* API Error */}
         <AnimatePresence>
           {isError && error && (
-            <motion.div
+            <Motion.div
               initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}
               style={{
                 marginBottom: '16px', padding: '14px 18px',
@@ -230,12 +230,12 @@ export default function AnalysisPage() {
               }}>
                 Try again
               </button>
-            </motion.div>
+            </Motion.div>
           )}
         </AnimatePresence>
 
         {/* Analyse button */}
-        <motion.div
+        <Motion.div
           initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.35 }}
         >
@@ -264,7 +264,7 @@ export default function AnalysisPage() {
             color: 'var(--text-muted)', marginTop: '12px', textAlign: 'center',
           }}>
             {canAnalyse
-              ? `ATS score for ${role} · keyword match · AI feedback · ~10 seconds`
+              ? `Resume quality · ${role} match · AI feedback · ~10 seconds`
               : 'Upload resume, select role, and add job description to continue'}
           </p>
 
@@ -274,7 +274,7 @@ export default function AnalysisPage() {
               <ATSGauge atsScore={atsScore} />
             </div>
           )}
-        </motion.div>
+        </Motion.div>
 
       </main>
     </div>
@@ -301,13 +301,13 @@ function StepLabel({ number, label, done }) {
       </span>
       <AnimatePresence>
         {done && (
-          <motion.span
+          <Motion.span
             initial={{ opacity: 0, scale: 0 }} animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0, scale: 0 }}
             className="badge badge-green" style={{ fontSize: '0.6rem', padding: '2px 8px' }}
           >
             ✓ Done
-          </motion.span>
+          </Motion.span>
         )}
       </AnimatePresence>
     </div>

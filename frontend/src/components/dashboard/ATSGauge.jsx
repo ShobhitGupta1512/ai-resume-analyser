@@ -1,4 +1,3 @@
-import { useEffect, useRef, useState } from "react";
 import { useAnimatedCount } from "../../hooks/useAnimatedCount";
 
 // ─── Arc math helpers ────────────────────────────────────────────────────────
@@ -34,6 +33,14 @@ const TRACK_PATH = arcPath(START_DEG, START_DEG + SWEEP);
 // ─── Colour palette ──────────────────────────────────────────────────────────
 function resolveColor(colorFromApi) {
   // API returns colour names like "red", "orange", "yellow", "green", "emerald"
+  if (typeof colorFromApi === 'string' && /^#[\da-f]{6}$/i.test(colorFromApi)) {
+    return {
+      stroke: colorFromApi,
+      glow: `${colorFromApi}59`,
+      text: colorFromApi,
+    }
+  }
+
   const map = {
     red:     { stroke: "#ef4444", glow: "rgba(239,68,68,0.35)",    text: "#ef4444" },
     orange:  { stroke: "#f97316", glow: "rgba(249,115,22,0.35)",   text: "#f97316" },
@@ -82,14 +89,6 @@ export default function ATSGauge({ atsScore }) {
   const animated   = useAnimatedCount(score, 1400, 300);
   const arcPercent = animated / 100;
 
-  // Animate the arc stroke via a ref on the path element
-  const arcRef    = useRef(null);
-  const [arcLen, setArcLen] = useState(0);
-
-  useEffect(() => {
-    if (arcRef.current) setArcLen(arcRef.current.getTotalLength());
-  }, []);
-
   // Progress arc covers 0→score over SWEEP degrees
   const fillEnd   = START_DEG + arcPercent * SWEEP;
   const fillPath  = arcPercent > 0.001 ? arcPath(START_DEG, fillEnd) : "";
@@ -106,7 +105,7 @@ export default function ATSGauge({ atsScore }) {
         <div className="ats-card__grid" />
 
         {/* Header */}
-        <p className="ats-card__eyebrow">ATS Compatibility Score</p>
+        <p className="ats-card__eyebrow">General ATS Quality</p>
 
         {/* SVG Gauge */}
         <div className="ats-gauge__svg-container">

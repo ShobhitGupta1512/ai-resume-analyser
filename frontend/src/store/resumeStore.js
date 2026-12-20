@@ -4,6 +4,7 @@ const useResumeStore = create((set) => ({
   rawFile: null,
 
   sections: null,
+  sectionDetection: null,
   skills: null,
   atsScore: null,
   matchResult: null,
@@ -22,6 +23,7 @@ const useResumeStore = create((set) => ({
   setResult: (data) =>
     set({
       sections: data.sections ?? null,
+      sectionDetection: data.sectionDetection ?? null,
       skills: data.skills ?? null,
       atsScore: data.atsScore ?? null,
       matchResult: data.matchResult ?? null,
@@ -34,6 +36,7 @@ const useResumeStore = create((set) => ({
     set({
       rawFile: null,
       sections: null,
+      sectionDetection: null,
       skills: null,
       atsScore: null,
       matchResult: null,

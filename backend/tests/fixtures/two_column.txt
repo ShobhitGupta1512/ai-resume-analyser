@@ -1,0 +1,16 @@
+Casey Park
+casey.park@example.net | +44 20 7946 0958
+LinkedIn: https://www.linkedin.com/in/CaseyPark8
+
+SKILLS
+TypeScript, Node.js, PostgreSQL, AWS
+
+EDUCATION
+M.Sc. Data Science, Eastbridge Institute, 2021-2023
+
+WORK EXPERIENCE
+Software Engineer, Atlas Labs, 2023-Present
+- Built a data service processing 800 requests per minute.
+
+PROJECTS
+Created a monitoring dashboard with React and Grafana.

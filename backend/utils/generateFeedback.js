@@ -48,7 +48,7 @@ function validateInput(sections, atsScore) {
 
 // ─── Prompt Builder ────────────────────────────────────────────────────────────
 
-function buildPrompt({ sections, atsScore, matchResult, jobDescription }) {
+function buildPrompt({ sections, atsScore, matchResult, jobDescription, sectionDetection }) {
   const name = sections.contact?.name || "the candidate";
 
   let prompt = `You are an expert resume coach and ATS specialist. Analyse this resume for ${name} and give highly specific actionable feedback.
@@ -56,6 +56,15 @@ function buildPrompt({ sections, atsScore, matchResult, jobDescription }) {
 ATS SCORE: ${atsScore?.totalScore ?? "N/A"}/100 (${atsScore?.label ?? ""})
 
 RESUME SECTIONS:
+`;
+
+  prompt += `
+RECOMMENDATION RULES:
+- Use only evidence present in the resume and the supplied analysis.
+- Never invent or imply skills, experience, credentials, achievements, metrics, or results.
+- If a relevant skill is absent, suggest adding it only if the candidate genuinely has that skill.
+- When a section has low-confidence detection, ask the candidate to verify it instead of claiming it is missing.
+- Make each recommendation specific to an observed gap; do not suggest unrelated credentials.
 `;
 
   const addSection = (label, text, maxChars = 600) => {
@@ -79,10 +88,25 @@ RESUME SECTIONS:
   }
 
   if (matchResult) {
-    const matched = matchResult.matchedKeywords?.slice(0, 10).join(", ") || "none";
-    const missing = matchResult.missingKeywords?.slice(0, 10).join(", ") || "none";
+    const matched = matchResult.matchedSkills?.slice(0, 10).join(", ") || "none";
+    const missing = matchResult.missingSkills?.slice(0, 10).join(", ") || "none";
     prompt += `\nJOB MATCH: ${matchResult.matchScore}/100 (${matchResult.matchLabel})\nMatched: ${matched}\nMissing: ${missing}\n`;
   }
+
+  if (sectionDetection) {
+    const uncertain = Object.entries(sectionDetection)
+      .filter(([, detection]) => detection?.status === "needs_review")
+      .map(([section]) => section);
+    if (uncertain.length) {
+      prompt += `\nSECTIONS TO VERIFY: ${uncertain.join(", ")}\n`;
+    }
+  }
+
+  const scoreReasons = Object.entries(atsScore?.categories || {})
+    .map(([category, result]) => `${category}: ${(result.reasons || []).join(" ")}`)
+    .filter((line) => !line.endsWith(": "))
+    .join("\n");
+  if (scoreReasons) prompt += `\nSCORE EVIDENCE:\n${scoreReasons}\n`;
 
   if (prompt.length > MAX_PROMPT_CHARS) {
     prompt = prompt.slice(0, MAX_PROMPT_CHARS) + "\n[truncated]\n";
@@ -120,6 +144,7 @@ function validateResponse(parsed) {
   if (!Array.isArray(parsed.strengths))    throw new Error("'strengths' must be an array.");
   if (!Array.isArray(parsed.improvements)) throw new Error("'improvements' must be an array.");
   if (!Array.isArray(parsed.quickWins))    throw new Error("'quickWins' must be an array.");
+  if (!Array.isArray(parsed.missingKeywords)) throw new Error("'missingKeywords' must be an array.");
 }
 
 // ─── Sleep helper ──────────────────────────────────────────────────────────────
@@ -147,7 +172,7 @@ async function callGroqAPI(prompt, attempt = 1) {
         messages: [
           {
             role:    "system",
-            content: "You are an expert resume coach. Always respond with valid JSON only. No markdown, no extra text.",
+            content: "You are an expert resume coach. Never invent or imply candidate facts. Recommend a missing skill only conditionally, if the candidate genuinely has it. Always respond with valid JSON only and no markdown.",
           },
           {
             role:    "user",
@@ -233,89 +258,107 @@ async function callGroqAPI(prompt, attempt = 1) {
 
 // ─── Rule-based Fallback ───────────────────────────────────────────────────────
 
-function generateRuleBasedFeedback(sections, atsScore, matchResult) {
+function generateRuleBasedFeedback(sections, atsScore, matchResult, sectionDetection = {}) {
   const strengths    = [];
   const improvements = [];
   const quickWins    = [];
+  const categories = atsScore?.categories || {};
+  const score = (key) => categories[key]?.score ?? 0;
+  const status = (key) => sectionDetection[key]?.status;
+  const addImprovement = (section, issue, suggestion, priority = "medium") => {
+    improvements.push({ section, issue, suggestion, priority });
+  };
 
-  if (sections.projects)          strengths.push("Has real project experience demonstrating practical skills.");
-  if (sections.skills)            strengths.push("Skills section is present and well categorized.");
-  if (sections.contact?.github)   strengths.push("GitHub profile included — great for technical roles.");
-  if (sections.contact?.linkedin) strengths.push("LinkedIn profile is listed.");
-  if (sections.awards)            strengths.push("Achievements section shows initiative beyond academics.");
-  if (sections.education)         strengths.push("Education section is clearly detailed.");
+  if (sections.projects)          strengths.push("Project content was extracted for review.");
+  if (sections.skills)            strengths.push("A skills section was extracted.");
+  if (sections.contact?.github)   strengths.push("A GitHub profile was extracted.");
+  if (sections.contact?.linkedin) strengths.push("A LinkedIn profile was extracted.");
+  if (sections.awards)            strengths.push("Achievement content was extracted for review.");
+  if (sections.education)         strengths.push("Education content was extracted for review.");
 
   if (!sections.experience) {
-    improvements.push({
-      section:    "Experience",
-      issue:      "No work experience section found.",
-      suggestion: "Add internships, freelance work, or open source contributions. Even a 1-month internship counts.",
-      priority:   "high",
-    });
-  }
-
-  if (!sections.certifications) {
-    improvements.push({
-      section:    "Certifications",
-      issue:      "No certifications listed.",
-      suggestion: "Add free certifications: AWS Cloud Practitioner, Google IT Support, or Meta Frontend Developer.",
-      priority:   "medium",
-    });
+    addImprovement(
+      "Experience",
+      status("experience") === "needs_review"
+        ? "Experience content could not be classified confidently."
+        : "No experience content was extracted.",
+      "Check whether your work, internship, freelance, or volunteer experience was parsed. Include it only if it reflects work you actually completed.",
+      "high"
+    );
+  } else if (score("experience") < 8) {
+    addImprovement(
+      "Experience",
+      "Extracted experience lacks detail in one or more scored areas.",
+      "Clarify your own contribution, technologies, and verifiable outcomes for the work shown.",
+      "high"
+    );
   }
 
   const summaryWords = sections.summary?.split(/\s+/).length || 0;
-  if (summaryWords > 0 && summaryWords < 30) {
-    improvements.push({
-      section:    "Summary",
-      issue:      `Summary is too short (${summaryWords} words).`,
-      suggestion: "Expand to 40-60 words. Mention your tech stack, target role, and 1 key achievement.",
-      priority:   "high",
-    });
-  }
-
   if (!sections.summary) {
-    improvements.push({
-      section:    "Summary",
-      issue:      "No summary or career objective found.",
-      suggestion: "Add a 3-4 sentence professional summary at the top of your resume.",
-      priority:   "high",
-    });
+    addImprovement(
+      "Summary",
+      status("summary") === "needs_review"
+        ? "Summary content could not be classified confidently."
+        : "No summary content was extracted.",
+      "Verify the summary section was parsed. If it is absent, add a concise profile using only your actual role, strengths, and experience.",
+      "high"
+    );
+  } else if (score("summary") < 6) {
+    addImprovement(
+      "Summary",
+      `${summaryWords} words were extracted and the summary score is ${score("summary")}/10.`,
+      "Clarify your target role and strongest verified qualifications; include outcomes only when you can support them.",
+      "high"
+    );
   }
 
-  if (atsScore?.totalScore < 70) {
-    improvements.push({
-      section:    "Overall ATS",
-      issue:      `ATS score is ${atsScore.totalScore}/100 — below the recommended 70+.`,
-      suggestion: "Expand project descriptions, add more technical keywords, and ensure all major sections are present.",
-      priority:   "high",
-    });
+  const experienceMetrics = categories.experience?.breakdown
+    ?.find((check) => check.label === "Measurable outcomes");
+  const projectMetrics = categories.projects?.breakdown
+    ?.find((check) => check.label === "Measurable outcomes");
+  if (
+    (sections.experience && experienceMetrics?.score === 0) ||
+    (sections.projects && projectMetrics?.score === 0)
+  ) {
+    addImprovement(
+      "Experience and projects",
+      "No measurable outcomes were detected in the extracted descriptions.",
+      "Where you have reliable evidence, include the scale or result of your work. Do not estimate or invent metrics."
+    );
   }
 
-  if (matchResult?.missingKeywords?.length > 3) {
-    improvements.push({
-      section:    "Keywords",
-      issue:      `Missing ${matchResult.missingKeywords.length} keywords from the job description.`,
-      suggestion: `Naturally add these to your skills or projects: ${matchResult.missingKeywords.slice(0, 6).join(", ")}.`,
-      priority:   "high",
-    });
+  const missingSkills = matchResult?.missingSkills?.slice(0, 10) || [];
+  if (missingSkills.length) {
+    addImprovement(
+      "Job requirements",
+      `The resume did not show evidence for: ${missingSkills.join(", ")}.`,
+      "If you genuinely have these skills, make the relevant evidence explicit. Do not add a skill solely to match the job description.",
+      "high"
+    );
   }
 
-  quickWins.push("Add metrics to projects — e.g. 'served 500+ users', 'reduced API response time by 40%'.");
-  quickWins.push("Use action verbs at the start of every bullet: Built, Developed, Designed, Deployed, Optimized.");
-  quickWins.push("Pin your best GitHub repositories so recruiters see them immediately.");
-  quickWins.push("Keep resume to 1 page — replace irrelevant content with skills or projects.");
+  if (sections.projects && score("projects") < 8) {
+    addImprovement(
+      "Projects",
+      "Project descriptions are missing detail in one or more scored areas.",
+      "Clarify the problem, your contribution, and technologies used; report outcomes only when verifiable."
+    );
+  }
+
+  quickWins.push(...improvements.slice(0, 3).map((item) => item.suggestion));
 
   return {
     overallFeedback: `Your resume scores ${atsScore?.totalScore ?? "N/A"}/100 (${atsScore?.label ?? ""}). ${
       atsScore?.totalScore >= 70
-        ? "You have a solid foundation — targeted improvements will push you into the top candidate range."
-        : "There is significant room for improvement. Focus on the high-priority items below."
+        ? "Use the evidence-based recommendations below to improve the areas that scored lower."
+        : "Review the specific gaps below and make changes only when they reflect your actual qualifications."
     }`,
     strengths:        strengths.slice(0, 4),
     improvements,
-    missingKeywords:  matchResult?.missingKeywords?.slice(0, 10) || [],
+    missingKeywords:  missingSkills,
     rewrittenSummary: null,
-    quickWins,
+    quickWins: quickWins.slice(0, 3),
   };
 }
 
@@ -326,6 +369,7 @@ export async function generateFeedback({
   atsScore       = null,
   matchResult    = null,
   jobDescription = null,
+  sectionDetection = {},
 }) {
   console.log("GROQ KEY:", process.env.GROQ_API_KEY ? "✅ Found" : "❌ Missing");
 
@@ -334,19 +378,19 @@ export async function generateFeedback({
   if (!process.env.GROQ_API_KEY) {
     console.warn("GROQ_API_KEY not set — using rule-based feedback.");
     return {
-      ...generateRuleBasedFeedback(sections, atsScore, matchResult),
+      ...generateRuleBasedFeedback(sections, atsScore, matchResult, sectionDetection),
       source: "rule-based",
     };
   }
 
   try {
-    const prompt   = buildPrompt({ sections, atsScore, matchResult, jobDescription });
+    const prompt   = buildPrompt({ sections, atsScore, matchResult, jobDescription, sectionDetection });
     const feedback = await callGroqAPI(prompt);
     return { ...feedback, source: "ai-groq" };
   } catch (error) {
     console.error("Groq API failed:", error.message);
     return {
-      ...generateRuleBasedFeedback(sections, atsScore, matchResult),
+      ...generateRuleBasedFeedback(sections, atsScore, matchResult, sectionDetection),
       source: "rule-based-fallback",
       error:  error.message,
     };

@@ -24,7 +24,8 @@ import fs            from "fs";
 import path          from "path";
 import { cleanResumeText }     from "../utils/cleanResumeText.js";
 import { extractSkills }       from "../utils/skillExtractor.js";
-import { extractSections }     from "../utils/extractSections.js";
+import { extractResumeSections } from "../utils/extractSections.js";
+import { extractPdfText }      from "../utils/pdfText.js";
 import { scoreResume }         from "../utils/scoreResume.js";
 import { matchJobDescription } from "../utils/matchJobDescription.js";
 import { generateFeedback }    from "../utils/generateFeedback.js";
@@ -64,44 +65,15 @@ const upload = multer({
 const parsePDF = (filePath) => {
   return new Promise((resolve, reject) => {
     const pdfParser = new PDFParser(null, 1);
-
-    // Suppress noisy pdf2json warnings that pollute the console
-    const suppressedPatterns = [
-      /Unsupported.*field\.type/i,
-      /NOT valid form element/i,
-      /pdfParser_dataError/i,
-    ];
-    const originalWarn  = console.warn;
-    const originalError = console.error;
-    const shouldSuppress = (msg) => suppressedPatterns.some((re) => re.test(String(msg)));
-    console.warn  = (...a) => { if (!shouldSuppress(a[0])) originalWarn(...a);  };
-    console.error = (...a) => { if (!shouldSuppress(a[0])) originalError(...a); };
-    const restore = () => { console.warn = originalWarn; console.error = originalError; };
-
     pdfParser.on("pdfParser_dataError", (errData) => {
-      restore();
       reject(new Error(errData.parserError));
     });
-
     pdfParser.on("pdfParser_dataReady", (pdfData) => {
-      restore();
-      let text = "";
-
-      pdfData.Pages.forEach((page) => {
-        page.Texts.forEach((textItem) => {
-          textItem.R.forEach((run) => {
-            if (!run.T) return;
-            let decoded;
-            try   { decoded = decodeURIComponent(run.T); }
-            catch { decoded = run.T; }
-            text += decoded + " ";
-          });
-        });
-        // Ensure each page ends on a new line to prevent word merging
-        text += "\n";
-      });
-
-      resolve(text);
+      try {
+        resolve(extractPdfText(pdfData));
+      } catch (error) {
+        reject(error);
+      }
     });
 
     pdfParser.loadPDF(filePath);
@@ -117,14 +89,33 @@ const deleteFile = (filePath) => {
 
 // ══════════════════════════════════════════════════════════════════════════════
 // POST /api/upload   (protected)
-// Form-data: resume (PDF file), jobDescription (string, optional)
+// Form-data: resumeFile (PDF file; legacy "resume" is also accepted)
 // ══════════════════════════════════════════════════════════════════════════════
-router.post("/upload", protect, upload.single("resume"), async (req, res) => {
-  if (!req.file) {
+router.post(
+  "/upload",
+  protect,
+  upload.fields([
+    { name: "resumeFile", maxCount: 1 },
+    { name: "resume", maxCount: 1 },
+  ]),
+  async (req, res) => {
+  const uploadedFiles = [
+    ...(req.files?.resumeFile || []),
+    ...(req.files?.resume || []),
+  ];
+  if (uploadedFiles.length > 1) {
+    uploadedFiles.forEach((file) => deleteFile(file.path));
+    return res.status(400).json({
+      success: false,
+      error: "Upload exactly one resume file.",
+    });
+  }
+  const resumeFile = uploadedFiles[0];
+  if (!resumeFile) {
     return res.status(400).json({ success: false, error: "No resume file uploaded." });
   }
 
-  const filePath       = req.file.path;
+  const filePath       = resumeFile.path;
   const jobDescription = req.body?.jobDescription?.trim() || null;
 
   try {
@@ -135,22 +126,32 @@ router.post("/upload", protect, upload.single("resume"), async (req, res) => {
       deleteFile(filePath);
       return res.status(422).json({
         success: false,
-        error:   "Could not extract meaningful text. Ensure the PDF is not a scanned image.",
+        error:   "Could not extract readable text from this PDF. It may be scanned or image-only; OCR is required.",
       });
     }
 
     // ── 2. Clean + section extraction ────────────────────────────────────────
-    const cleanedText = cleanResumeText(rawText);
-    const sections    = extractSections(cleanedText);
+    const normText = cleanResumeText(rawText);
+    const { sections, sectionDetection, parseQuality } = extractResumeSections(normText);
+    if (parseQuality.parsedSectionCount === 0 || parseQuality.coverage < 30) {
+      deleteFile(filePath);
+      return res.status(422).json({
+        success: false,
+        error: "Readable text was extracted, but the resume sections could not be classified reliably. Try a text-based PDF or an OCR-processed copy; no ATS score was generated.",
+      });
+    }
 
     // ── 3. Skill extraction (scan all relevant sections) ──────────────────────
     const skillsInput = [
       sections.skills,
       sections.summary,
       sections.experience,
-      sections.projects,   // ← also scan projects (was missing)
+      sections.education,
+      sections.projects,
+      sections.certifications,
       sections.awards,
       sections.additional,
+      sections.languages,
     ]
       .filter(Boolean)
       .join(" ");
@@ -161,7 +162,8 @@ router.post("/upload", protect, upload.single("resume"), async (req, res) => {
     const atsScore = scoreResume(
       sections,
       { grouped, all, totalCount },
-      cleanedText
+      normText,
+      sectionDetection
     );
 
     // ── 5. Job description match (optional) ──────────────────────────────────
@@ -178,7 +180,13 @@ router.post("/upload", protect, upload.single("resume"), async (req, res) => {
     // ── 6. AI Feedback ───────────────────────────────────────────────────────
     let feedback = null;
     try {
-      feedback = await generateFeedback({ sections, atsScore, matchResult, jobDescription });
+      feedback = await generateFeedback({
+        sections,
+        atsScore,
+        matchResult,
+        jobDescription,
+        sectionDetection,
+      });
     } catch (err) {
       console.warn("⚠️  generateFeedback failed:", err.message);
       feedback = {
@@ -200,10 +208,11 @@ router.post("/upload", protect, upload.single("resume"), async (req, res) => {
       const user = await User.findById(req.user.id);
       if (user) {
         user.addResumeEntry({           // synchronous mutation
-          fileName:    req.file.originalname,
+          fileName:    resumeFile.originalname,
           atsScore:    atsScore.totalScore,
           grade:       atsScore.grade,
           sections,
+          sectionDetection,
           skills:      { grouped, all, totalCount },
           matchResult,
           feedback,
@@ -218,7 +227,7 @@ router.post("/upload", protect, upload.single("resume"), async (req, res) => {
     return res.status(200).json({
       success:  true,
       message:  "Resume analysed successfully.",
-      filename: req.file.originalname,
+      filename: resumeFile.originalname,
       sections: {
         contact:        sections.contact        || null,
         summary:        sections.summary        || null,
@@ -229,12 +238,15 @@ router.post("/upload", protect, upload.single("resume"), async (req, res) => {
         skills:         sections.skills         || null,
         awards:         sections.awards         || null,
         additional:     sections.additional     || null,
+        languages:      sections.languages      || null,
       },
+      sectionDetection,
       skills:      { grouped, all, totalCount },
       atsScore,
       matchResult,
       feedback,
-    });
+    }
+    );
 
   } catch (error) {
     console.error("❌ Upload error:", error);
@@ -274,7 +286,7 @@ router.post("/match", protect, async (req, res) => {
 // Body: { sections, atsScore?, matchResult?, jobDescription? }
 // ══════════════════════════════════════════════════════════════════════════════
 router.post("/feedback", protect, async (req, res) => {
-  const { sections, atsScore, matchResult, jobDescription } = req.body;
+  const { sections, atsScore, matchResult, jobDescription, sectionDetection } = req.body;
 
   if (!sections) {
     return res.status(400).json({ success: false, error: "'sections' is required." });
@@ -286,6 +298,7 @@ router.post("/feedback", protect, async (req, res) => {
       atsScore:       atsScore       || null,
       matchResult:    matchResult    || null,
       jobDescription: jobDescription || null,
+      sectionDetection: sectionDetection || {},
     });
     return res.status(200).json({ success: true, feedback });
   } catch (error) {

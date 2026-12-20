@@ -1,0 +1,16 @@
+Taylor Morgan
+taylor.morgan@example.org | (212) 555-0198
+GitHub: https://github.com/TaylorMorgan42
+
+PROFESSIONAL SUMMARY
+Software engineer with experience delivering dependable services and practical product improvements.
+
+EDUCATION
+Bachelor of Science, Computer Science, City College, 2019-2023
+
+TECHNICAL SKILLS
+JavaScript, Python, React, Git, Docker
+
+WORK EXPERIENCE
+Backend Engineer, Example Systems, 2023-Present
+- Developed an API used by 1,200 customers.

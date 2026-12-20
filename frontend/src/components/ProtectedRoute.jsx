@@ -19,11 +19,12 @@ const ProtectedRoute = ({ children }) => {
   const user = useAuthStore((state) => state.user)
   const token = useAuthStore((state) => state.token)
   const loading = useAuthStore((state) => state.loading)
+  const isInitialized = useAuthStore((state) => state.isInitialized)
 
   const location = useLocation()
 
   // 🟡 1. While fetching user → prevent flicker
-  if (loading) {
+  if (loading || !isInitialized) {
     return (
       <div style={styles.loaderContainer}>
         <div style={styles.loader}>Loading...</div>

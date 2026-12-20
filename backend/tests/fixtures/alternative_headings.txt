@@ -1,0 +1,32 @@
+Alex Kim
+alex.kim@example.com | +1 617 555 0112
+LinkedIn: https://linkedin.com/in/AlexKim6
+Portfolio: https://alexkim.dev
+
+ABOUT ME
+Full-stack developer specializing in useful tools for small product teams.
+
+QUALIFICATIONS
+B.Tech in Information Technology, Lakeside University, 2020-2024
+
+TECHNICAL PROFICIENCY
+JavaScript, React.js, NodeJS, MongoDB, AWS
+
+WORK HISTORY
+Software Developer, Bright Apps, 2023-Present
+- Designed a customer portal used by 300 clients.
+
+ACADEMIC PROJECTS
+Built a scheduling application with React and PostgreSQL.
+
+TRAINING
+AWS Certified Cloud Practitioner, Amazon, 2024
+
+HONORS
+Winner, college innovation challenge, 2023
+
+HOBBIES
+Volunteer mentor at a local coding club.
+
+SPOKEN LANGUAGES
+English, Korean

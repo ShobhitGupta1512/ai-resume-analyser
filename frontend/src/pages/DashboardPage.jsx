@@ -1,5 +1,4 @@
-import { useEffect } from 'react'
-import { motion }     from 'framer-motion'
+import { motion as Motion }     from 'framer-motion'
 import { useNavigate } from 'react-router-dom'
 import { FileText, ArrowLeft, RotateCcw, Download } from 'lucide-react'
 
@@ -8,6 +7,8 @@ import ATSGauge         from '../components/dashboard/ATSGauge'
 import ScoreBreakdown   from '../components/dashboard/ScoreBreakdown'
 import SkillBadges      from '../components/dashboard/SkillBadges'
 import SectionCards     from '../components/dashboard/SectionCards'
+import FeedbackPanel    from '../components/dashboard/FeedbackPanel'
+import JobMatchPanel    from '../components/dashboard/JobMatchPanel'
 
 // ─── Stagger container variants ───────────────────────────────────────────────
 const container = {
@@ -66,7 +67,7 @@ function Navbar({ fileName, onReset }) {
 
       {/* Actions */}
       <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-        <NavBtn icon={<ArrowLeft size={13} />} label="Back" onClick={() => navigate('/analyse')} />
+        <NavBtn icon={<ArrowLeft size={13} />} label="Back" onClick={() => navigate('/analysis')} />
         <NavBtn icon={<RotateCcw size={13} />} label="New Analysis" onClick={onReset} accent />
       </div>
     </nav>
@@ -102,7 +103,7 @@ function NavBtn({ icon, label, onClick, accent }) {
 }
 
 // ─── Grade banner hero ────────────────────────────────────────────────────────
-function HeroBanner({ atsScore, fileName }) {
+function HeroBanner({ atsScore }) {
   const score = atsScore?.totalScore ?? 0
   const grade = atsScore?.grade      ?? '—'
   const label = atsScore?.label      ?? ''
@@ -157,7 +158,7 @@ function HeroBanner({ atsScore, fileName }) {
           color: '#fff', margin: '0 0 10px',
           lineHeight: 1.15,
         }}>
-          Your ATS Score is{' '}
+          Your Resume Quality Score is{' '}
           <span style={{ color: col }}>{score}/100</span>
         </h1>
         <p style={{
@@ -201,29 +202,85 @@ function HeroBanner({ atsScore, fileName }) {
   )
 }
 
-// ─── Empty / redirect guard ───────────────────────────────────────────────────
+// ─── First-visit dashboard ────────────────────────────────────────────────────
 function EmptyState() {
   const navigate = useNavigate()
+
+  function startAnalysis() {
+    navigate('/analysis')
+  }
+
   return (
     <div style={{
-      minHeight: '100vh', display: 'flex',
-      flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
-      gap: '16px', color: 'rgba(255,255,255,0.4)',
-      fontFamily: 'var(--font-body, sans-serif)',
+      minHeight: '100vh',
+      background: 'var(--bg-base, #0A0A0F)',
+      position: 'relative',
     }}>
-      <span style={{ fontSize: '2.5rem' }}>📄</span>
-      <p style={{ fontSize: '0.9rem' }}>No analysis data found.</p>
-      <button
-        onClick={() => navigate('/analyse')}
-        style={{
-          padding: '10px 22px', borderRadius: '10px', cursor: 'pointer',
-          background: 'rgba(0,212,255,0.1)', border: '1px solid rgba(0,212,255,0.25)',
-          color: '#00D4FF', fontFamily: 'var(--font-body, sans-serif)',
-          fontSize: '0.85rem', fontWeight: 500,
-        }}
-      >
-        Analyse a Resume →
-      </button>
+      <div style={{
+        position: 'fixed', inset: 0, pointerEvents: 'none', zIndex: 0,
+        backgroundImage: `
+          linear-gradient(rgba(0,212,255,0.025) 1px, transparent 1px),
+          linear-gradient(90deg, rgba(0,212,255,0.025) 1px, transparent 1px)
+        `,
+        backgroundSize: '60px 60px',
+      }} />
+
+      <Navbar onReset={startAnalysis} />
+
+      <main style={{
+        position: 'relative', zIndex: 1,
+        maxWidth: '900px', margin: '0 auto',
+        padding: 'clamp(48px, 10vh, 100px) 24px',
+      }}>
+        <Motion.section
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.45 }}
+          style={{
+            borderRadius: '20px',
+            border: '1px solid rgba(255,255,255,0.08)',
+            background: 'rgba(16,18,27,0.88)',
+            padding: 'clamp(28px, 6vw, 56px)',
+          }}
+        >
+          <p style={{
+            fontFamily: 'var(--font-mono, monospace)',
+            fontSize: '0.68rem', letterSpacing: '0.14em',
+            textTransform: 'uppercase', color: '#00D4FF',
+          }}>
+            Your dashboard
+          </p>
+          <h1 style={{
+            fontFamily: 'var(--font-display, sans-serif)',
+            fontSize: 'clamp(1.8rem, 5vw, 2.8rem)',
+            fontWeight: 800, color: '#fff', margin: '12px 0',
+          }}>
+            Welcome to ResumeAI
+          </h1>
+          <p style={{
+            maxWidth: '560px',
+            fontFamily: 'var(--font-body, sans-serif)',
+            fontSize: '0.95rem', lineHeight: 1.7,
+            color: 'rgba(255,255,255,0.55)',
+          }}>
+            Your account is ready. Start an analysis to see your ATS score,
+            detected skills, and resume sections here.
+          </p>
+          <button
+            onClick={startAnalysis}
+            style={{
+              marginTop: '20px', padding: '12px 20px',
+              borderRadius: '10px', cursor: 'pointer',
+              background: 'linear-gradient(135deg, #00D4FF, #00E5A0)',
+              border: 'none', color: '#05070d',
+              fontFamily: 'var(--font-body, sans-serif)',
+              fontSize: '0.9rem', fontWeight: 700,
+            }}
+          >
+            Analyse a Resume →
+          </button>
+        </Motion.section>
+      </main>
     </div>
   )
 }
@@ -235,17 +292,18 @@ export default function DashboardPage() {
   const rawFile       = useResumeStore(s => s.rawFile)
   const fileName      = rawFile?.name ?? null
   const sections      = useResumeStore(s => s.sections)
+  const sectionDetection = useResumeStore(s => s.sectionDetection)
   const skills        = useResumeStore(s => s.skills)
   const atsScore      = useResumeStore(s => s.atsScore)
   const matchResult   = useResumeStore(s => s.matchResult)
   const feedback      = useResumeStore(s => s.feedback)
 
-  // Guard: no data → send back to analyse
+  // Keep the dashboard available after sign-in, before the first analysis.
   if (!atsScore) return <EmptyState />
 
   function handleReset() {
     clearAnalysis()
-    navigate('/analyse')
+    navigate('/analysis')
   }
 
   return (
@@ -275,7 +333,7 @@ export default function DashboardPage() {
         padding: '40px 24px 100px',
       }}>
 
-        <motion.div
+        <Motion.div
           variants={container}
           initial="hidden"
           animate="show"
@@ -283,12 +341,12 @@ export default function DashboardPage() {
         >
 
           {/* ── Hero banner ── */}
-          <motion.div variants={fadeUp}>
-            <HeroBanner atsScore={atsScore} fileName={fileName} />
-          </motion.div>
+          <Motion.div variants={fadeUp}>
+            <HeroBanner atsScore={atsScore} />
+          </Motion.div>
 
           {/* ── Top row: Gauge + Score Breakdown side by side ── */}
-          <motion.div
+          <Motion.div
             variants={fadeUp}
             style={{
               display: 'grid',
@@ -299,21 +357,21 @@ export default function DashboardPage() {
           >
             <ATSGauge atsScore={atsScore} />
             <ScoreBreakdown atsScore={atsScore} />
-          </motion.div>
+          </Motion.div>
 
           {/* ── Skills ── */}
-          <motion.div variants={fadeUp}>
+          <Motion.div variants={fadeUp}>
             <SkillBadges skills={skills} />
-          </motion.div>
+          </Motion.div>
 
           {/* ── Section cards ── */}
-          <motion.div variants={fadeUp}>
-            <SectionCards sections={sections} />
-          </motion.div>
+          <Motion.div variants={fadeUp}>
+            <SectionCards sections={sections} sectionDetection={sectionDetection} />
+          </Motion.div>
 
-          {/* ── Placeholder panels (Week 3) ── */}
+          {/* ── Job match and resume improvement feedback ── */}
           {(matchResult || feedback) && (
-            <motion.div
+            <Motion.div
               variants={fadeUp}
               style={{
                 display: 'grid',
@@ -321,44 +379,13 @@ export default function DashboardPage() {
                 gap: '20px',
               }}
             >
-              {matchResult && <PlaceholderPanel title="Job Match" icon="⬡" accent="#00E5A0" label="Week 3 · JobMatchPanel" />}
-              {feedback    && <PlaceholderPanel title="AI Feedback" icon="◈" accent="#A78BFA" label="Week 3 · FeedbackPanel" />}
-            </motion.div>
+              {matchResult && <JobMatchPanel matchResult={matchResult} />}
+              {feedback && <FeedbackPanel feedback={feedback} />}
+            </Motion.div>
           )}
 
-        </motion.div>
+        </Motion.div>
       </main>
-    </div>
-  )
-}
-
-// Temporary placeholder for Week 3 panels
-function PlaceholderPanel({ title, icon, accent, label }) {
-  return (
-    <div style={{
-      borderRadius: '20px',
-      border: `1px dashed ${accent}30`,
-      background: `${accent}05`,
-      padding: '32px 28px',
-      display: 'flex', flexDirection: 'column',
-      alignItems: 'center', justifyContent: 'center',
-      gap: '10px', minHeight: '140px',
-    }}>
-      <span style={{ fontSize: '1.4rem', opacity: 0.5 }}>{icon}</span>
-      <span style={{
-        fontFamily: 'var(--font-display, sans-serif)',
-        fontSize: '0.95rem', fontWeight: 700,
-        color: accent, opacity: 0.7,
-      }}>
-        {title}
-      </span>
-      <span style={{
-        fontFamily: 'var(--font-mono, monospace)',
-        fontSize: '0.6rem', letterSpacing: '0.1em',
-        color: 'rgba(255,255,255,0.2)', textTransform: 'uppercase',
-      }}>
-        {label}
-      </span>
     </div>
   )
 }
