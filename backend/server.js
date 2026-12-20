@@ -120,7 +120,7 @@ app.listen(PORT, () => {
   console.log(`\n🚀 Server running on http://localhost:${PORT}`);
   console.log(`🌐 Environment  : ${process.env.NODE_ENV || "development"}`);
   console.log(`📡 CORS origins : ${allowedOrigins.join(", ")}`);
-  console.log(`📧 Email        : ${process.env.EMAIL_USER || "⚠️  NOT SET"}`);
+  console.log(`📧 Gmail        : ${process.env.GMAIL_USER || "⚠️  NOT SET"}`);
   console.log(`🗄️  MongoDB      : ${process.env.MONGO_URI ? "✅ URI set" : "❌ MISSING"}`);
   console.log(`🤖 Groq API     : ${process.env.GROQ_API_KEY ? "✅ Key set" : "⚠️  NOT SET"}\n`);
 });
