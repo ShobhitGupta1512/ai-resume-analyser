@@ -112,7 +112,16 @@ const MODAL_MODES = { LOGIN: 'login', REGISTER: 'register', OTP_EMAIL: 'otp_emai
 
 function AuthModal({ isOpen, onClose, initialMode = MODAL_MODES.LOGIN }) {
   const navigate = useNavigate()
-  const { register, verifyEmail, login, verifyLogin, resendOtp, loading, error, clearError } = useAuthStore()
+  const {
+    registerUser: register,
+    verifyEmailOTP: verifyEmail,
+    loginUser: login,
+    verifyLoginOTP: verifyLogin,
+    resendOtp,
+    loading,
+    error,
+    clearError,
+  } = useAuthStore()
 
   const [mode, setMode] = useState(initialMode)
   const [showPass, setShowPass] = useState(false)
@@ -537,7 +546,7 @@ export default function LandingPage() {
   const [modalOpen, setModalOpen] = useState(false)
   const [modalMode, setModalMode] = useState(MODAL_MODES.LOGIN)
 
-  const { user, logout } = useAuthStore()
+  const { user, logoutUser: logout } = useAuthStore()
 
   const openLogin = useCallback(() => { setModalMode(MODAL_MODES.LOGIN); setModalOpen(true) }, [])
   const openRegister = useCallback(() => { setModalMode(MODAL_MODES.REGISTER); setModalOpen(true) }, [])

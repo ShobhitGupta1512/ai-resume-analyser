@@ -67,7 +67,7 @@ export async function sendOTPEmail(to, otp, name = "User") {
 
   try {
     const info = await mailer.sendMail({
-      from: `"AI Resume Analyser" <${process.env.EMAIL_USER}>`,
+      from: `"AI Resume Analyser" <${process.env.EMAIL_USER || process.env.GMAIL_USER}>`,
       to,
       subject: "Your Verification Code — AI Resume Analyser",
       html: buildEmailTemplate({
