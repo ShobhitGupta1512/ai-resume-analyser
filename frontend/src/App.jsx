@@ -1,5 +1,5 @@
 import { useEffect } from "react"
-import { BrowserRouter, Routes, Route } from "react-router-dom"
+import { BrowserRouter, Routes, Route, matchPath, useLocation } from "react-router-dom"
 
 import useAuthStore from "./store/auth/authStore.js"
 import ProtectedRoute from "./components/ProtectedRoute"
@@ -11,6 +11,38 @@ import HistoryPage from "./pages/HistoryPage"
 import ResumeDetailPage from "./pages/ResumeDetailPage"
 import NotFound from "./pages/NotFound"
 
+const ROUTE_TITLES = [
+  { path: "/", title: "ResumeAI | AI Resume Analyser" },
+  { path: "/dashboard", title: "Dashboard | ResumeAI" },
+  { path: "/analysis", title: "Analyse a Resume | ResumeAI" },
+  { path: "/history/:resumeId", title: "Resume Report | ResumeAI" },
+  { path: "/history", title: "Resume History | ResumeAI" },
+]
+
+function RouteEffects() {
+  const { pathname, hash } = useLocation()
+
+  useEffect(() => {
+    const route = ROUTE_TITLES.find(({ path }) =>
+      matchPath({ path, end: true }, pathname)
+    )
+    document.title = route?.title ?? "Page Not Found | ResumeAI"
+
+    if (hash) return
+
+    const prefersReducedMotion = window.matchMedia(
+      "(prefers-reduced-motion: reduce)"
+    ).matches
+    window.scrollTo({
+      top: 0,
+      left: 0,
+      behavior: prefersReducedMotion ? "auto" : "smooth",
+    })
+  }, [pathname, hash])
+
+  return null
+}
+
 function App() {
   const initAuth = useAuthStore((state) => state.initAuth)
 
@@ -20,6 +52,7 @@ function App() {
 
   return (
     <BrowserRouter>
+      <RouteEffects />
       <Routes>
 
         {/* Public */}

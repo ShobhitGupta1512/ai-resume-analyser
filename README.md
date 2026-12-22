@@ -109,6 +109,15 @@ VITE_API_BASE_URL=http://localhost:5000
 
 When omitted, the Vite proxy uses `http://localhost:5000`.
 
+### Client-side routing in production
+
+The frontend uses React Router's `BrowserRouter` for paths such as `/dashboard` and
+`/history/:resumeId`. Configure the frontend host to serve `index.html` for
+application routes that do not match a static file. Otherwise, refreshing or
+opening a deep link directly may return the host's 404 page before React Router
+can render the application's 404 page. Keep `/api` requests routed to the
+backend; the exact rewrite rules depend on the deployment provider.
+
 ## Main user flow
 
 1. A user registers with a name, email, and password. The backend emails a verification OTP.

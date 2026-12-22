@@ -1,5 +1,5 @@
 
-import { motion } from "framer-motion";
+import { motion as Motion } from "framer-motion";
 import { useNavigate } from "react-router-dom";
 import { ArrowLeft, Search } from "lucide-react";
 
@@ -32,7 +32,7 @@ export default function NotFound() {
       />
 
       {/* 🧠 Main Content */}
-      <motion.div
+      <Motion.div
         initial={{ opacity: 0, scale: 0.9, y: 40 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         transition={{ duration: 0.6 }}
@@ -43,7 +43,7 @@ export default function NotFound() {
         }}
       >
         {/* 404 Number */}
-        <motion.h1
+        <Motion.h1
           initial={{ opacity: 0, y: 30 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.2 }}
@@ -56,10 +56,10 @@ export default function NotFound() {
           }}
         >
           404
-        </motion.h1>
+        </Motion.h1>
 
         {/* Title */}
-        <motion.h2
+        <Motion.h2
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           transition={{ delay: 0.3 }}
@@ -70,10 +70,10 @@ export default function NotFound() {
           }}
         >
           Lost in the system...
-        </motion.h2>
+        </Motion.h2>
 
         {/* Description */}
-        <motion.p
+        <Motion.p
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           transition={{ delay: 0.4 }}
@@ -85,7 +85,7 @@ export default function NotFound() {
         >
           The page you’re looking for doesn’t exist or has been moved.
           Let’s get you back on track.
-        </motion.p>
+        </Motion.p>
 
         {/* Buttons */}
         <div
@@ -96,7 +96,7 @@ export default function NotFound() {
             flexWrap: "wrap",
           }}
         >
-          <motion.button
+          <Motion.button
             whileHover={{ scale: 1.05 }}
             whileTap={{ scale: 0.95 }}
             onClick={() => navigate(-1)}
@@ -114,9 +114,9 @@ export default function NotFound() {
           >
             <ArrowLeft size={16} />
             Go Back
-          </motion.button>
+          </Motion.button>
 
-          <motion.button
+          <Motion.button
             whileHover={{ scale: 1.05 }}
             whileTap={{ scale: 0.95 }}
             onClick={() => navigate("/")}
@@ -131,11 +131,11 @@ export default function NotFound() {
             }}
           >
             Go Home
-          </motion.button>
+          </Motion.button>
         </div>
 
         {/* Extra hint */}
-        <motion.div
+        <Motion.div
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           transition={{ delay: 0.6 }}
@@ -146,8 +146,8 @@ export default function NotFound() {
           }}
         >
           Or try searching something else 🔍
-        </motion.div>
-      </motion.div>
+        </Motion.div>
+      </Motion.div>
     </div>
   );
 }
