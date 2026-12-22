@@ -1,8 +1,9 @@
 import { useState, useEffect } from 'react'
 import { motion as Motion, AnimatePresence } from 'framer-motion'
 import { useNavigate } from 'react-router-dom'
-import { ArrowLeft, FileText, ArrowRight, Lock } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Lock, Clock3 } from 'lucide-react'
 import ATSGauge from "../components/dashboard/ATSGauge";
+import SiteNavbar, { NavbarAction } from '../components/SiteNavbar'
 import DropZone        from '../components/upload/DropZone'
 import JobDescInput    from '../components/upload/JobDescInput'
 import LoadingScreen   from '../components/upload/LoadingScreen'
@@ -50,46 +51,10 @@ export default function AnalysisPage() {
         backgroundSize: '60px 60px',
       }} />
 
-      {/* Navbar */}
-      <nav style={{
-        position: 'relative', zIndex: 10,
-        display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-        padding: '20px 48px',
-        borderBottom: '1px solid var(--border-subtle)',
-        background: 'rgba(10,10,15,0.8)',
-        backdropFilter: 'blur(20px)',
-      }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-          <div style={{
-            width: '32px', height: '32px',
-            background: 'linear-gradient(135deg, var(--accent-cyan), var(--accent-green))',
-            borderRadius: '8px',
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-          }}>
-            <FileText size={16} color="#0A0A0F" />
-          </div>
-          <span style={{
-            fontFamily: 'var(--font-display)', fontWeight: 800,
-            fontSize: '1.1rem', color: 'var(--text-primary)',
-          }}>
-            ResumeAI
-          </span>
-        </div>
-        <button
-          onClick={() => navigate('/')}
-          style={{
-            display: 'flex', alignItems: 'center', gap: '8px',
-            background: 'none', border: 'none', cursor: 'pointer',
-            color: 'var(--text-secondary)',
-            fontFamily: 'var(--font-body)', fontSize: '0.875rem',
-            transition: 'color 0.2s',
-          }}
-          onMouseEnter={e => e.currentTarget.style.color = 'var(--accent-cyan)'}
-          onMouseLeave={e => e.currentTarget.style.color = 'var(--text-secondary)'}
-        >
-          <ArrowLeft size={15} /> Back
-        </button>
-      </nav>
+      <SiteNavbar>
+        <NavbarAction icon={Clock3} label="History" onClick={() => navigate('/history')} />
+        <NavbarAction icon={ArrowLeft} label="Back" onClick={() => navigate('/')} />
+      </SiteNavbar>
 
       {/* Main */}
       <main style={{

@@ -7,6 +7,8 @@ import ProtectedRoute from "./components/ProtectedRoute"
 import LandingPage from "./pages/LandingPage"
 import DashboardPage from "./pages/DashboardPage"
 import AnalysisPage from "./pages/AnalysisPage"
+import HistoryPage from "./pages/HistoryPage"
+import ResumeDetailPage from "./pages/ResumeDetailPage"
 import NotFound from "./pages/NotFound"
 
 function App() {
@@ -38,6 +40,24 @@ function App() {
           element={
             <ProtectedRoute>
               <AnalysisPage />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/history"
+          element={
+            <ProtectedRoute>
+              <HistoryPage />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/history/:resumeId"
+          element={
+            <ProtectedRoute>
+              <ResumeDetailPage />
             </ProtectedRoute>
           }
         />

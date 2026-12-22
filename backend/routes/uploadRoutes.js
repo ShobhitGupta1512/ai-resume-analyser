@@ -340,6 +340,58 @@ router.get("/history", protect, async (req, res) => {
 });
 
 // ══════════════════════════════════════════════════════════════════════════════
+// GET /api/history/:id   (protected)
+// ══════════════════════════════════════════════════════════════════════════════
+router.get("/history/:id", protect, async (req, res) => {
+  try {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(404).json({ success: false, error: "History entry not found." });
+    }
+
+    const resume = await Resume.findOne({
+      _id: req.params.id,
+      userId: req.user.id,
+    });
+
+    if (resume) {
+      return res.status(200).json({
+        success: true,
+        entry: {
+          _id: resume._id,
+          uploadedAt: resume.createdAt,
+          fileName: resume.originalName || resume.fileName,
+          atsScore: resume.atsScore,
+          grade: resume.grade,
+          sections: resume.sections,
+          sectionDetection: resume.sectionDetection,
+          skills: resume.skills,
+          matchResult: resume.matchResult,
+          feedback: resume.feedback,
+        },
+      });
+    }
+
+    const user = await User.findById(req.user.id).select("resumeHistory");
+    if (!user) {
+      return res.status(404).json({ success: false, error: "User not found." });
+    }
+
+    const entry = user.resumeHistory.find(
+      (item) => item._id.toString() === req.params.id
+    );
+
+    if (!entry) {
+      return res.status(404).json({ success: false, error: "History entry not found." });
+    }
+
+    return res.status(200).json({ success: true, entry });
+  } catch (error) {
+    console.error("❌ History entry fetch error:", error.message);
+    return res.status(500).json({ success: false, error: "Failed to fetch history entry." });
+  }
+});
+
+// ══════════════════════════════════════════════════════════════════════════════
 // DELETE /api/history/:id   (protected)
 // ══════════════════════════════════════════════════════════════════════════════
 router.delete("/history/:id", protect, async (req, res) => {

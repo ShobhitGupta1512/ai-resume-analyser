@@ -1,8 +1,9 @@
-import { motion as Motion }     from 'framer-motion'
-import { useNavigate } from 'react-router-dom'
-import { FileText, ArrowLeft, RotateCcw, Download } from 'lucide-react'
+import { motion as Motion, useReducedMotion } from 'framer-motion'
+import { useLocation, useNavigate } from 'react-router-dom'
+import { ArrowLeft, RotateCcw, Download, Clock3 } from 'lucide-react'
 
 import useResumeStore   from '../store/resumeStore'
+import SiteNavbar, { NavbarAction } from '../components/SiteNavbar'
 import ATSGauge         from '../components/dashboard/ATSGauge'
 import ScoreBreakdown   from '../components/dashboard/ScoreBreakdown'
 import SkillBadges      from '../components/dashboard/SkillBadges'
@@ -10,287 +11,131 @@ import SectionCards     from '../components/dashboard/SectionCards'
 import FeedbackPanel    from '../components/dashboard/FeedbackPanel'
 import JobMatchPanel    from '../components/dashboard/JobMatchPanel'
 
-// ─── Stagger container variants ───────────────────────────────────────────────
-const container = {
-  hidden: {},
-  show:   { transition: { staggerChildren: 0.12, delayChildren: 0.1 } },
+// ─── Styles ───────────────────────────────────────────────────────────────────
+const styles = `
+.db {
+  --db-bg: var(--bg-base, #0A0A0F);
+  --db-surface: #11131C;
+  --db-line: var(--border-subtle, rgba(255,255,255,0.08));
+  --db-text: var(--text-primary, #F5F7FA);
+  --db-muted: #9AA1B2;
+  --db-accent: var(--accent-cyan, #00D4FF);
+  min-height: 100vh;
+  background: var(--db-bg);
+  color: var(--db-text);
+  font-family: var(--font-body, system-ui, sans-serif);
 }
-const fadeUp = {
-  hidden: { opacity: 0, y: 28 },
-  show:   { opacity: 1, y: 0, transition: { duration: 0.55, ease: [0.16, 1, 0.3, 1] } },
+.db *, .db *::before, .db *::after { box-sizing: border-box; }
+.db-wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+.db-btn {
+  display: inline-flex; align-items: center; gap: 7px; padding: 9px 14px;
+  border-radius: 9px; border: 1px solid var(--db-line); background: transparent;
+  color: var(--db-text); font: 500 0.82rem var(--font-body, system-ui); cursor: pointer;
+  transition: background .2s, border-color .2s;
+}
+.db-btn:hover { background: rgba(255,255,255,0.07); border-color: rgba(255,255,255,0.2); }
+.db-primary, .db-primary:hover { background: var(--db-accent); border-color: var(--db-accent); color: #05070D; font-weight: 700; }
+.db-primary:hover { filter: brightness(1.1); }
+.db-btn:focus-visible { outline: 2px solid var(--db-accent); outline-offset: 2px; }
+
+.db-main { padding-top: 48px; padding-bottom: 96px; }
+.db-hero { display: grid; grid-template-columns: 1fr auto; gap: 24px; align-items: end; }
+.db h1 { margin: 0; font-family: var(--font-display, inherit); font-size: clamp(2rem, 4.5vw, 3.25rem); line-height: 1.1; letter-spacing: -0.035em; }
+.db-sub { margin: 12px 0 0; max-width: 56ch; color: var(--db-muted); line-height: 1.65; }
+.db-grade { font-family: var(--font-display, inherit); font-size: clamp(4rem, 10vw, 7rem); font-weight: 800; line-height: .85; }
+.db-scale { grid-column: 1 / -1; margin-top: 8px; }
+.db-track { position: relative; height: 6px; border-radius: 6px; background: rgba(255,255,255,0.08); }
+.db-fill { height: 100%; border-radius: inherit; }
+.db-pin { position: absolute; top: -5px; width: 3px; height: 16px; border-radius: 2px; background: #fff; transform: translateX(-50%); }
+.db-ticks { display: flex; justify-content: space-between; margin-top: 10px; color: var(--db-muted); font-size: 0.75rem; font-variant-numeric: tabular-nums; }
+
+.db-block { margin-top: 56px; scroll-margin-top: 120px; }
+.db-block h2 { margin: 0 0 16px; font-family: var(--font-display, inherit); font-size: 1.25rem; letter-spacing: -0.015em; }
+.db-split { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1.7fr); gap: 20px; align-items: start; }
+.db-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 20px; align-items: start; }
+
+.db-empty { max-width: 640px; padding-top: clamp(64px, 14vh, 140px); }
+.db-empty .db-btn { margin-top: 28px; padding: 13px 22px; font-size: 0.92rem; }
+
+@media (max-width: 800px) {
+  .db-split { grid-template-columns: minmax(0,1fr); }
+  .db-wrap { padding: 0 16px; }
+  .db-main { padding-top: 32px; }
+  .db-empty { padding-top: 64px; }
+}
+@media (prefers-reduced-motion: reduce) { .db * { transition: none !important; } }
+@media screen and (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+@media print {
+  .db { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .db-block { break-inside: avoid; }
+}
+`
+
+function gradeColor(grade) {
+  if (grade.startsWith('A')) return '#00E5A0'
+  if (grade.startsWith('B')) return '#00D4FF'
+  if (grade.startsWith('C')) return '#FFB800'
+  if (grade === '—') return '#9AA1B2'
+  return '#FF4D6A'
 }
 
-// ─── Minimal top navbar ───────────────────────────────────────────────────────
-function Navbar({ fileName, onReset }) {
-  const navigate = useNavigate()
+// ─── Layout pieces ────────────────────────────────────────────────────────────
+function Navbar({ fileName, links = [], children }) {
+  return (
+    <SiteNavbar brandSuffix={fileName} links={links}>
+      {children}
+    </SiteNavbar>
+  )
+}
+
+function Block({ id, title, children }) {
+  return (
+    <section id={id} className="db-block" aria-labelledby={`${id}-title`}>
+      <h2 id={`${id}-title`}>{title}</h2>
+      {children}
+    </section>
+  )
+}
+
+// ─── Hero: score on a 0–100 scale ─────────────────────────────────────────────
+function Hero({ atsScore, reduceMotion }) {
+  const score = atsScore.totalScore ?? 0
+  const grade = atsScore.grade ?? '—'
+  const position = `${Math.min(100, Math.max(0, score))}%`
+  const color = gradeColor(grade)
+  const transition = { duration: reduceMotion ? 0 : 1, ease: [0.16, 1, 0.3, 1] }
 
   return (
-    <nav style={{
-      position: 'sticky', top: 0, zIndex: 50,
-      display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-      padding: '16px 40px',
-      background: 'rgba(10,10,15,0.85)',
-      backdropFilter: 'blur(20px)',
-      borderBottom: '1px solid var(--border-subtle, rgba(255,255,255,0.07))',
-    }}>
-      {/* Logo */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-        <div style={{
-          width: '30px', height: '30px', borderRadius: '8px',
-          background: 'linear-gradient(135deg, var(--accent-cyan, #00D4FF), var(--accent-green, #00E5A0))',
-          display: 'flex', alignItems: 'center', justifyContent: 'center',
-        }}>
-          <FileText size={14} color="#0A0A0F" />
+    <div className="db-hero">
+      <div>
+        <h1>Your resume scores {score} out of 100</h1>
+        <p className="db-sub">
+          {atsScore.label && <>{atsScore.label}. </>}
+          The breakdown below shows where your points come from.
+        </p>
+      </div>
+      <div className="db-grade" style={{ color }} aria-label={`Grade ${grade}`}>{grade}</div>
+
+      <div className="db-scale" role="meter" aria-label="Resume score" aria-valuemin={0} aria-valuemax={100} aria-valuenow={score}>
+        <div className="db-track">
+          <Motion.div className="db-fill" style={{ background: color }} initial={{ width: 0 }} animate={{ width: position }} transition={transition} />
+          <Motion.span className="db-pin" initial={{ left: '0%' }} animate={{ left: position }} transition={transition} />
         </div>
-        <span style={{
-          fontFamily: 'var(--font-display, sans-serif)',
-          fontWeight: 800, fontSize: '1rem',
-          color: 'var(--text-primary, #fff)',
-        }}>
-          ResumeAI
-        </span>
-        {fileName && (
-          <span style={{
-            fontFamily: 'var(--font-mono, monospace)',
-            fontSize: '0.65rem',
-            color: 'rgba(255,255,255,0.3)',
-            letterSpacing: '0.04em',
-            padding: '2px 8px',
-            background: 'rgba(255,255,255,0.05)',
-            border: '1px solid rgba(255,255,255,0.08)',
-            borderRadius: '6px',
-          }}>
-            {fileName}
-          </span>
-        )}
-      </div>
-
-      {/* Actions */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-        <NavBtn icon={<ArrowLeft size={13} />} label="Back" onClick={() => navigate('/analysis')} />
-        <NavBtn icon={<RotateCcw size={13} />} label="New Analysis" onClick={onReset} accent />
-      </div>
-    </nav>
-  )
-}
-
-function NavBtn({ icon, label, onClick, accent }) {
-  return (
-    <button
-      onClick={onClick}
-      style={{
-        display: 'flex', alignItems: 'center', gap: '6px',
-        padding: '7px 14px', borderRadius: '8px', cursor: 'pointer',
-        fontFamily: 'var(--font-body, sans-serif)',
-        fontSize: '0.78rem', fontWeight: 500,
-        background: accent ? 'rgba(0,212,255,0.1)' : 'rgba(255,255,255,0.04)',
-        border: `1px solid ${accent ? 'rgba(0,212,255,0.25)' : 'rgba(255,255,255,0.08)'}`,
-        color: accent ? 'var(--accent-cyan, #00D4FF)' : 'rgba(255,255,255,0.5)',
-        transition: 'all 0.2s',
-      }}
-      onMouseEnter={e => {
-        e.currentTarget.style.background = accent ? 'rgba(0,212,255,0.18)' : 'rgba(255,255,255,0.08)'
-        e.currentTarget.style.color = accent ? '#00D4FF' : '#fff'
-      }}
-      onMouseLeave={e => {
-        e.currentTarget.style.background = accent ? 'rgba(0,212,255,0.1)' : 'rgba(255,255,255,0.04)'
-        e.currentTarget.style.color = accent ? 'var(--accent-cyan, #00D4FF)' : 'rgba(255,255,255,0.5)'
-      }}
-    >
-      {icon} {label}
-    </button>
-  )
-}
-
-// ─── Grade banner hero ────────────────────────────────────────────────────────
-function HeroBanner({ atsScore }) {
-  const score = atsScore?.totalScore ?? 0
-  const grade = atsScore?.grade      ?? '—'
-  const label = atsScore?.label      ?? ''
-
-  function gradeColor(g) {
-    if (['A+','A','A-'].includes(g)) return '#00E5A0'
-    if (['B+','B','B-'].includes(g)) return '#00D4FF'
-    if (['C+','C','C-'].includes(g)) return '#FFB800'
-    return '#FF4D6A'
-  }
-  const col = gradeColor(grade)
-
-  return (
-    <div style={{
-      position: 'relative', overflow: 'hidden',
-      borderRadius: '20px',
-      background: 'rgba(16,18,27,0.9)',
-      border: '1px solid rgba(255,255,255,0.07)',
-      padding: '36px 40px',
-      display: 'flex', alignItems: 'center',
-      justifyContent: 'space-between', gap: '24px',
-      flexWrap: 'wrap',
-    }}>
-      {/* Ambient glow blob */}
-      <div style={{
-        position: 'absolute', top: '-40px', right: '-40px',
-        width: '220px', height: '220px', borderRadius: '50%',
-        background: `radial-gradient(circle, ${col}18 0%, transparent 70%)`,
-        pointerEvents: 'none',
-      }} />
-
-      {/* Dot grid */}
-      <div style={{
-        position: 'absolute', inset: 0, pointerEvents: 'none',
-        backgroundImage: 'radial-gradient(rgba(255,255,255,0.025) 1px, transparent 1px)',
-        backgroundSize: '22px 22px', borderRadius: 'inherit',
-      }} />
-
-      <div style={{ position: 'relative', zIndex: 1 }}>
-        <p style={{
-          fontFamily: 'var(--font-mono, monospace)',
-          fontSize: '0.65rem', fontWeight: 600,
-          letterSpacing: '0.14em', textTransform: 'uppercase',
-          color: 'rgba(255,255,255,0.3)', margin: '0 0 8px',
-        }}>
-          Analysis Complete
-        </p>
-        <h1 style={{
-          fontFamily: 'var(--font-display, sans-serif)',
-          fontSize: 'clamp(1.6rem, 3vw, 2.2rem)',
-          fontWeight: 800, letterSpacing: '-0.03em',
-          color: '#fff', margin: '0 0 10px',
-          lineHeight: 1.15,
-        }}>
-          Your Resume Quality Score is{' '}
-          <span style={{ color: col }}>{score}/100</span>
-        </h1>
-        <p style={{
-          fontFamily: 'var(--font-body, sans-serif)',
-          fontSize: '0.9rem', color: 'rgba(255,255,255,0.45)',
-          margin: 0, lineHeight: 1.6,
-        }}>
-          {label} · Scroll down to explore your full breakdown
-        </p>
-      </div>
-
-      {/* Grade badge */}
-      <div style={{
-        position: 'relative', zIndex: 1,
-        flexShrink: 0,
-        width: '80px', height: '80px',
-        borderRadius: '16px',
-        background: `${col}15`,
-        border: `2px solid ${col}40`,
-        display: 'flex', flexDirection: 'column',
-        alignItems: 'center', justifyContent: 'center',
-        gap: '2px',
-      }}>
-        <span style={{
-          fontFamily: 'var(--font-mono, monospace)',
-          fontSize: '2rem', fontWeight: 800,
-          color: col, lineHeight: 1,
-          letterSpacing: '-0.03em',
-        }}>
-          {grade}
-        </span>
-        <span style={{
-          fontFamily: 'var(--font-mono, monospace)',
-          fontSize: '0.55rem', color: `${col}80`,
-          letterSpacing: '0.1em', textTransform: 'uppercase',
-        }}>
-          grade
-        </span>
+        <div className="db-ticks" aria-hidden="true">
+          {[0, 25, 50, 75, 100].map(n => <span key={n}>{n}</span>)}
+        </div>
       </div>
     </div>
   )
 }
 
-// ─── First-visit dashboard ────────────────────────────────────────────────────
-function EmptyState() {
-  const navigate = useNavigate()
-
-  function startAnalysis() {
-    navigate('/analysis')
-  }
-
-  return (
-    <div style={{
-      minHeight: '100vh',
-      background: 'var(--bg-base, #0A0A0F)',
-      position: 'relative',
-    }}>
-      <div style={{
-        position: 'fixed', inset: 0, pointerEvents: 'none', zIndex: 0,
-        backgroundImage: `
-          linear-gradient(rgba(0,212,255,0.025) 1px, transparent 1px),
-          linear-gradient(90deg, rgba(0,212,255,0.025) 1px, transparent 1px)
-        `,
-        backgroundSize: '60px 60px',
-      }} />
-
-      <Navbar onReset={startAnalysis} />
-
-      <main style={{
-        position: 'relative', zIndex: 1,
-        maxWidth: '900px', margin: '0 auto',
-        padding: 'clamp(48px, 10vh, 100px) 24px',
-      }}>
-        <Motion.section
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.45 }}
-          style={{
-            borderRadius: '20px',
-            border: '1px solid rgba(255,255,255,0.08)',
-            background: 'rgba(16,18,27,0.88)',
-            padding: 'clamp(28px, 6vw, 56px)',
-          }}
-        >
-          <p style={{
-            fontFamily: 'var(--font-mono, monospace)',
-            fontSize: '0.68rem', letterSpacing: '0.14em',
-            textTransform: 'uppercase', color: '#00D4FF',
-          }}>
-            Your dashboard
-          </p>
-          <h1 style={{
-            fontFamily: 'var(--font-display, sans-serif)',
-            fontSize: 'clamp(1.8rem, 5vw, 2.8rem)',
-            fontWeight: 800, color: '#fff', margin: '12px 0',
-          }}>
-            Welcome to ResumeAI
-          </h1>
-          <p style={{
-            maxWidth: '560px',
-            fontFamily: 'var(--font-body, sans-serif)',
-            fontSize: '0.95rem', lineHeight: 1.7,
-            color: 'rgba(255,255,255,0.55)',
-          }}>
-            Your account is ready. Start an analysis to see your ATS score,
-            detected skills, and resume sections here.
-          </p>
-          <button
-            onClick={startAnalysis}
-            style={{
-              marginTop: '20px', padding: '12px 20px',
-              borderRadius: '10px', cursor: 'pointer',
-              background: 'linear-gradient(135deg, #00D4FF, #00E5A0)',
-              border: 'none', color: '#05070d',
-              fontFamily: 'var(--font-body, sans-serif)',
-              fontSize: '0.9rem', fontWeight: 700,
-            }}
-          >
-            Analyse a Resume →
-          </button>
-        </Motion.section>
-      </main>
-    </div>
-  )
-}
-
-// ─── Main Dashboard Page ──────────────────────────────────────────────────────
+// ─── Page ─────────────────────────────────────────────────────────────────────
 export default function DashboardPage() {
   const navigate      = useNavigate()
+  const location      = useLocation()
+  const reduceMotion  = useReducedMotion()
   const clearAnalysis = useResumeStore(s => s.clearAnalysis)
-  const rawFile       = useResumeStore(s => s.rawFile)
-  const fileName      = rawFile?.name ?? null
+  const fileName      = useResumeStore(s => s.rawFile?.name ?? null)
   const sections      = useResumeStore(s => s.sections)
   const sectionDetection = useResumeStore(s => s.sectionDetection)
   const skills        = useResumeStore(s => s.skills)
@@ -298,94 +143,87 @@ export default function DashboardPage() {
   const matchResult   = useResumeStore(s => s.matchResult)
   const feedback      = useResumeStore(s => s.feedback)
 
-  // Keep the dashboard available after sign-in, before the first analysis.
-  if (!atsScore) return <EmptyState />
+  // Before the first analysis
+  if (!atsScore) {
+    return (
+      <div className="db">
+        <style>{styles}</style>
+        <Navbar />
+        <main className="db-wrap">
+          <div className="db-empty">
+            <h1>See how your resume reads to an ATS</h1>
+            <p className="db-sub">
+              Analyse a resume to get your score, the skills we detect, and a check of each section.
+            </p>
+            <button type="button" className="db-btn db-primary" onClick={() => navigate('/analysis')}>
+              Analyse a resume
+            </button>
+          </div>
+        </main>
+      </div>
+    )
+  }
+
+  const hasNextSteps = Boolean(matchResult || feedback)
+  const links = [
+    ['score', 'Score'],
+    ['skills', 'Skills'],
+    ['sections', 'Sections'],
+    ...(hasNextSteps ? [['improve', 'Improve']] : []),
+  ]
 
   function handleReset() {
     clearAnalysis()
     navigate('/analysis')
   }
 
+  function handleBack() {
+    navigate(location.pathname.startsWith('/history/') ? '/history' : '/analysis')
+  }
+
   return (
-    <div style={{
-      minHeight: '100vh',
-      background: 'var(--bg-base, #0A0A0F)',
-      position: 'relative',
-    }}>
+    <div className="db">
+      <style>{styles}</style>
 
-      {/* Grid texture */}
-      <div style={{
-        position: 'fixed', inset: 0, pointerEvents: 'none', zIndex: 0,
-        backgroundImage: `
-          linear-gradient(rgba(0,212,255,0.025) 1px, transparent 1px),
-          linear-gradient(90deg, rgba(0,212,255,0.025) 1px, transparent 1px)
-        `,
-        backgroundSize: '60px 60px',
-      }} />
+      <Navbar fileName={fileName} links={links}>
+        <NavbarAction icon={ArrowLeft} label="Back" onClick={handleBack} />
+        <NavbarAction icon={Clock3} label="History" onClick={() => navigate('/history')} />
+        <NavbarAction icon={Download} label="Save as PDF" onClick={() => window.print()} />
+        <NavbarAction icon={RotateCcw} label="New analysis" onClick={handleReset} primary />
+      </Navbar>
 
-      {/* Navbar */}
-      <Navbar fileName={fileName} onReset={handleReset} />
+      <Motion.main
+        className="db-wrap db-main"
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        transition={{ duration: reduceMotion ? 0 : 0.4 }}
+      >
+        <Hero atsScore={atsScore} reduceMotion={reduceMotion} />
 
-      {/* Page content */}
-      <main style={{
-        position: 'relative', zIndex: 1,
-        maxWidth: '1100px', margin: '0 auto',
-        padding: '40px 24px 100px',
-      }}>
-
-        <Motion.div
-          variants={container}
-          initial="hidden"
-          animate="show"
-          style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}
-        >
-
-          {/* ── Hero banner ── */}
-          <Motion.div variants={fadeUp}>
-            <HeroBanner atsScore={atsScore} />
-          </Motion.div>
-
-          {/* ── Top row: Gauge + Score Breakdown side by side ── */}
-          <Motion.div
-            variants={fadeUp}
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'minmax(0,1fr) minmax(0,1.7fr)',
-              gap: '20px',
-              alignItems: 'start',
-            }}
-          >
+        <Block id="score" title="Score breakdown">
+          <div className="db-split">
             <ATSGauge atsScore={atsScore} />
             <ScoreBreakdown atsScore={atsScore} />
-          </Motion.div>
+          </div>
+        </Block>
 
-          {/* ── Skills ── */}
-          <Motion.div variants={fadeUp}>
-            <SkillBadges skills={skills} />
-          </Motion.div>
+        <Block id="skills" title="Skills found">
+          <SkillBadges skills={skills} />
+        </Block>
 
-          {/* ── Section cards ── */}
-          <Motion.div variants={fadeUp}>
-            <SectionCards sections={sections} sectionDetection={sectionDetection} />
-          </Motion.div>
+        <Block id="sections" title="Resume sections">
+          <SectionCards sections={sections} sectionDetection={sectionDetection} />
+        </Block>
 
-          {/* ── Job match and resume improvement feedback ── */}
-          {(matchResult || feedback) && (
-            <Motion.div
-              variants={fadeUp}
-              style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))',
-                gap: '20px',
-              }}
-            >
+        {hasNextSteps && (
+          <Block id="improve" title="How to improve">
+            <div className="db-pair">
               {matchResult && <JobMatchPanel matchResult={matchResult} />}
               {feedback && <FeedbackPanel feedback={feedback} />}
-            </Motion.div>
-          )}
-
-        </Motion.div>
-      </main>
+            </div>
+          </Block>
+        )}
+      </Motion.main>
     </div>
   )
 }

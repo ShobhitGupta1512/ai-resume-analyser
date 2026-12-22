@@ -148,6 +148,7 @@ export const uploadResume = (file, jobDescription = "") => {
 export const matchJob      = (data) => api.post("/match",       data);
 export const getFeedback   = (data) => api.post("/feedback",    data);
 export const getHistory    = ()     => api.get("/history");
+export const getHistoryEntry = (id) => api.get(`/history/${id}`);
 export const deleteHistory = (id)   => api.delete(`/history/${id}`);
 
 // ══════════════════════════════════════════════════════════════

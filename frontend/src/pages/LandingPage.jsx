@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState, useCallback } from 'react'
-import { motion, useScroll, useTransform, AnimatePresence } from 'framer-motion'
+import { motion as Motion, useScroll, useTransform, AnimatePresence } from 'framer-motion'
 import { useNavigate } from 'react-router-dom'
+import SiteNavbar from '../components/SiteNavbar'
 import {
   FileText, Zap, Target, TrendingUp, ArrowRight,
   CheckCircle, Brain, Shield, ChevronDown, Sparkles,
   X, Eye, EyeOff, Mail, Lock, User, ArrowLeft,
-  LogOut, LayoutDashboard
+  LogOut, LayoutDashboard, Github
 } from 'lucide-react'
 import useAuthStore from '../store/auth/authStore'
 
@@ -35,7 +36,7 @@ function GridBackground() {
         background: 'radial-gradient(ellipse, rgba(0,255,180,0.07) 0%, transparent 70%)',
         filter: 'blur(20px)',
       }} />
-      <motion.div
+      <Motion.div
         style={{
           position: 'absolute', left: 0, right: 0, height: '120px',
           background: 'linear-gradient(180deg, transparent, rgba(0,255,255,0.06), transparent)',
@@ -44,7 +45,7 @@ function GridBackground() {
         animate={{ top: ['-20%', '110%'] }}
         transition={{ duration: 6, repeat: Infinity, ease: 'linear' }}
       />
-      <motion.div
+      <Motion.div
         style={{
           position: 'absolute', left: 0, right: 0, height: '2px',
           background: 'linear-gradient(90deg, transparent, rgba(0,255,255,0.85), transparent)',
@@ -254,12 +255,12 @@ function AuthModal({ isOpen, onClose, initialMode = MODAL_MODES.LOGIN }) {
     <AnimatePresence>
       {isOpen && (
         <div style={{ position: 'fixed', inset: 0, zIndex: 200, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '24px', overflowY: 'auto' }}>
-          <motion.div
+          <Motion.div
             initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
             onClick={onClose}
             style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,0.8)', backdropFilter: 'blur(12px)' }}
           />
-          <motion.div
+          <Motion.div
             initial={{ opacity: 0, scale: 0.96, y: 20 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.96, y: 20 }}
@@ -365,7 +366,7 @@ function AuthModal({ isOpen, onClose, initialMode = MODAL_MODES.LOGIN }) {
                 </div>
               </div>
             )}
-          </motion.div>
+          </Motion.div>
         </div>
       )}
     </AnimatePresence>
@@ -390,7 +391,7 @@ function ScorePreview() {
   ]
 
   return (
-    <motion.div
+    <Motion.div
       initial={{ opacity: 0, scale: 0.9, y: 30 }}
       animate={{ opacity: 1, scale: 1, y: 0 }}
       transition={{ delay: 0.8, duration: 0.8, ease: [0.16, 1, 0.3, 1] }}
@@ -404,7 +405,7 @@ function ScorePreview() {
         <div style={{ position: 'relative', width: '170px', height: '170px' }}>
           <svg width="170" height="170" style={{ transform: 'rotate(-90deg)' }}>
             <circle cx="85" cy="85" r={radius} fill="none" stroke="rgba(255,255,255,0.06)" strokeWidth="9" />
-            <motion.circle cx="85" cy="85" r={radius} fill="none" stroke="url(#sg)" strokeWidth="9"
+            <Motion.circle cx="85" cy="85" r={radius} fill="none" stroke="url(#sg)" strokeWidth="9"
               strokeLinecap="round" strokeDasharray={circumference}
               initial={{ strokeDashoffset: circumference }}
               animate={{ strokeDashoffset: animated ? offset : circumference }}
@@ -417,10 +418,10 @@ function ScorePreview() {
             </defs>
           </svg>
           <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
-            <motion.div style={{ fontSize: '2.2rem', fontWeight: 700, color: '#00D4FF', lineHeight: 1, fontFamily: 'monospace' }}
+            <Motion.div style={{ fontSize: '2.2rem', fontWeight: 700, color: '#00D4FF', lineHeight: 1, fontFamily: 'monospace' }}
               initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1.6 }}>
               {score}
-            </motion.div>
+            </Motion.div>
             <div style={{ fontSize: '0.65rem', color: 'rgba(255,255,255,0.3)', textTransform: 'uppercase', letterSpacing: '0.1em', marginTop: '4px' }}>ATS Score</div>
           </div>
         </div>
@@ -433,7 +434,7 @@ function ScorePreview() {
               <span style={{ fontSize: '0.78rem', color: cat.color, fontFamily: 'monospace' }}>{cat.score}</span>
             </div>
             <div style={{ height: '3px', background: 'rgba(255,255,255,0.06)', borderRadius: '999px', overflow: 'hidden' }}>
-              <motion.div style={{ height: '100%', borderRadius: '999px', background: `linear-gradient(90deg, ${cat.color}66, ${cat.color})` }}
+              <Motion.div style={{ height: '100%', borderRadius: '999px', background: `linear-gradient(90deg, ${cat.color}66, ${cat.color})` }}
                 initial={{ width: 0 }}
                 animate={{ width: animated ? `${cat.score}%` : 0 }}
                 transition={{ delay: 1.2 + i * 0.1, duration: 0.8, ease: 'easeOut' }}
@@ -442,12 +443,12 @@ function ScorePreview() {
           </div>
         ))}
       </div>
-      <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 2.1 }}
+      <Motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 2.1 }}
         style={{ marginTop: '20px', padding: '11px 14px', background: 'rgba(0,229,160,0.07)', border: '1px solid rgba(0,229,160,0.2)', borderRadius: '10px', display: 'flex', alignItems: 'center', gap: '9px' }}>
         <CheckCircle size={15} color="#00E5A0" />
         <span style={{ fontSize: '0.8rem', color: '#00E5A0' }}>Strong candidate — Grade A</span>
-      </motion.div>
-    </motion.div>
+      </Motion.div>
+    </Motion.div>
   )
 }
 
@@ -481,10 +482,10 @@ function AnimatedStat({ value, suffix, label, delay }) {
   }, [inView, value, delay])
 
   return (
-    <motion.div ref={ref} initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ delay: delay / 1000, duration: 0.6 }} style={{ textAlign: 'center' }}>
+    <Motion.div ref={ref} initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ delay: delay / 1000, duration: 0.6 }} style={{ textAlign: 'center' }}>
       <div style={{ fontSize: 'clamp(1.8rem, 3.5vw, 2.8rem)', fontWeight: 700, color: '#00D4FF', lineHeight: 1, marginBottom: '8px', fontFamily: 'monospace' }}>{count}{suffix}</div>
       <div style={{ fontSize: '0.8rem', color: 'rgba(255,255,255,0.35)', letterSpacing: '0.06em', textTransform: 'uppercase' }}>{label}</div>
-    </motion.div>
+    </Motion.div>
   )
 }
 
@@ -493,7 +494,7 @@ function AnimatedStat({ value, suffix, label, delay }) {
 ═══════════════════════════════════════════════════════════ */
 function StepCard({ number, icon: Icon, title, desc, accent, delay }) {
   return (
-    <motion.div
+    <Motion.div
       initial={{ opacity: 0, y: 40 }} whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true }} transition={{ delay, duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
       whileHover={{ y: -6 }}
@@ -507,7 +508,7 @@ function StepCard({ number, icon: Icon, title, desc, accent, delay }) {
       </div>
       <h3 style={{ fontSize: '1.05rem', fontWeight: 700, color: '#f0f0f0', marginBottom: '10px' }}>{title}</h3>
       <p style={{ fontSize: '0.875rem', color: 'rgba(255,255,255,0.4)', lineHeight: 1.7 }}>{desc}</p>
-    </motion.div>
+    </Motion.div>
   )
 }
 
@@ -516,7 +517,7 @@ function StepCard({ number, icon: Icon, title, desc, accent, delay }) {
 ═══════════════════════════════════════════════════════════ */
 function FeatureRow({ icon: Icon, title, desc, accent, index }) {
   return (
-    <motion.div
+    <Motion.div
       initial={{ opacity: 0, x: index % 2 === 0 ? -25 : 25 }} whileInView={{ opacity: 1, x: 0 }}
       viewport={{ once: true }} transition={{ delay: index * 0.08, duration: 0.55 }}
       style={{ display: 'flex', gap: '18px', alignItems: 'flex-start', padding: '20px', borderRadius: '14px', border: '1px solid transparent', transition: 'all 0.25s' }}
@@ -529,7 +530,7 @@ function FeatureRow({ icon: Icon, title, desc, accent, index }) {
         <div style={{ fontSize: '0.95rem', fontWeight: 600, color: '#f0f0f0', marginBottom: '5px' }}>{title}</div>
         <div style={{ fontSize: '0.845rem', color: 'rgba(255,255,255,0.38)', lineHeight: 1.65 }}>{desc}</div>
       </div>
-    </motion.div>
+    </Motion.div>
   )
 }
 
@@ -585,18 +586,14 @@ export default function LandingPage() {
       <AuthModal isOpen={modalOpen} onClose={() => setModalOpen(false)} initialMode={modalMode} />
 
       {/* ── NAVBAR ── */}
-      <motion.nav
-        initial={{ opacity: 0, y: -20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6 }}
-        style={{ position: 'fixed', top: 0, left: 0, right: 0, zIndex: 100, display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '18px 48px', background: 'rgba(5,7,13,0.85)', backdropFilter: 'blur(20px)', borderBottom: '1px solid rgba(255,255,255,0.06)' }}
+      <SiteNavbar
+        fixed
+        className="landing-site-nav"
+        motionProps={{ initial: { opacity: 0, y: -20 }, animate: { opacity: 1, y: 0 }, transition: { duration: 0.6 } }}
+        onBrandClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
       >
-        <div onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })} style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer' }}>
-          <div style={{ width: '30px', height: '30px', background: 'linear-gradient(135deg, #00D4FF, #00E5A0)', borderRadius: '8px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            <FileText size={15} color="#05070d" />
-          </div>
-          <span style={{ fontWeight: 800, fontSize: '1.05rem', color: '#f0f0f0', letterSpacing: '-0.02em' }}>ResumeAI</span>
-        </div>
-
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+        <div className="landing-nav-actions" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <div className="landing-nav-sections" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
           {[{ label: 'How it works', id: 'how-it-works' }, { label: 'Features', id: 'features' }].map(item => (
             <button key={item.id} onClick={() => scrollTo(item.id)}
               style={{ background: 'transparent', border: 'none', color: 'rgba(255,255,255,0.45)', fontSize: '0.875rem', cursor: 'pointer', padding: '8px 12px', borderRadius: '8px', transition: 'color 0.2s', fontFamily: 'inherit' }}
@@ -604,9 +601,10 @@ export default function LandingPage() {
               onMouseLeave={e => e.target.style.color = 'rgba(255,255,255,0.45)'}
             >{item.label}</button>
           ))}
+          </div>
 
           {user ? (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginLeft: '8px' }}>
+            <div className="landing-nav-account" style={{ display: 'flex', alignItems: 'center', gap: '10px', marginLeft: '8px' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '6px 14px', background: 'rgba(0,212,255,0.08)', border: '1px solid rgba(0,212,255,0.2)', borderRadius: '20px' }}>
                 <div style={{ width: '24px', height: '24px', borderRadius: '50%', background: 'linear-gradient(135deg, #00D4FF, #00E5A0)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.65rem', fontWeight: 700, color: '#05070d' }}>
                   {user.name?.[0]?.toUpperCase() || 'U'}
@@ -624,7 +622,7 @@ export default function LandingPage() {
               </button>
             </div>
           ) : (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginLeft: '8px' }}>
+            <div className="landing-nav-account" style={{ display: 'flex', alignItems: 'center', gap: '8px', marginLeft: '8px' }}>
               <button onClick={openLogin}
                 style={{ padding: '9px 18px', background: 'transparent', border: '1px solid rgba(255,255,255,0.15)', borderRadius: '8px', color: 'rgba(255,255,255,0.6)', fontSize: '0.85rem', cursor: 'pointer', transition: 'all 0.2s', fontFamily: 'inherit' }}
                 onMouseEnter={e => { e.currentTarget.style.borderColor = 'rgba(255,255,255,0.35)'; e.currentTarget.style.color = '#f0f0f0' }}
@@ -639,16 +637,16 @@ export default function LandingPage() {
 
           <button onClick={() => setMenuOpen(m => !m)}
             style={{ background: 'transparent', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '8px', padding: '8px 10px', color: 'rgba(255,255,255,0.5)', cursor: 'pointer', display: 'none', marginLeft: '8px' }}
-            className="hamburger-btn">
+            className="hamburger-btn landing-nav-hamburger">
             {menuOpen ? '✕' : '☰'}
           </button>
         </div>
-      </motion.nav>
+      </SiteNavbar>
 
       {/* Mobile menu */}
       <AnimatePresence>
         {menuOpen && (
-          <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }}
+          <Motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }}
             style={{ position: 'fixed', top: '68px', left: '12px', right: '12px', zIndex: 99, background: 'rgba(13,17,23,0.97)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '16px', padding: '16px', boxShadow: '0 20px 60px rgba(0,0,0,0.5)' }}>
             {[{ label: 'How it works', id: 'how-it-works' }, { label: 'Features', id: 'features' }].map(item => (
               <button key={item.id} onClick={() => { scrollTo(item.id); setMenuOpen(false) }}
@@ -667,33 +665,33 @@ export default function LandingPage() {
                 Go to Dashboard
               </button>
             )}
-          </motion.div>
+          </Motion.div>
         )}
       </AnimatePresence>
 
       {/* ── HERO ── */}
-      <motion.section style={{ y: heroY, opacity: heroOpacity }}>
-        <div style={{ minHeight: '90vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '100px 48px 60px', position: 'relative' }}>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '60px', maxWidth: '1200px', width: '100%', alignItems: 'center' }}>
-            <div>
-              <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }} style={{ marginBottom: '22px' }}>
+      <Motion.section style={{ y: heroY, opacity: heroOpacity }}>
+        <div className="landing-hero-wrap" style={{ minHeight: '90vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '100px 48px 60px', position: 'relative' }}>
+          <div className="landing-hero-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '60px', maxWidth: '1200px', width: '100%', alignItems: 'center' }}>
+            <div className="landing-hero-copy">
+              <Motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }} style={{ marginBottom: '22px' }}>
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '5px 14px', background: 'rgba(0,212,255,0.08)', border: '1px solid rgba(0,212,255,0.25)', borderRadius: '20px', fontSize: '0.75rem', color: '#00D4FF', letterSpacing: '0.04em' }}>
                   <Sparkles size={11} /> Powered by LLaMA 3.1 + Groq
                 </span>
-              </motion.div>
-              <motion.h1 initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2, duration: 0.7, ease: [0.16, 1, 0.3, 1] }}
+              </Motion.div>
+              <Motion.h1 className="landing-hero-title" initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2, duration: 0.7, ease: [0.16, 1, 0.3, 1] }}
                 style={{ fontSize: 'clamp(2.3rem, 5vw, 3.7rem)', fontWeight: 800, lineHeight: 1.05, letterSpacing: '-0.03em', color: '#f0f0f0', margin: 0 }}>
                 Your Resume,
-              </motion.h1>
-              <motion.h1 initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3, duration: 0.7, ease: [0.16, 1, 0.3, 1] }}
+              </Motion.h1>
+              <Motion.h1 className="landing-hero-title" initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3, duration: 0.7, ease: [0.16, 1, 0.3, 1] }}
                 style={{ fontSize: 'clamp(2.3rem, 5vw, 3.7rem)', fontWeight: 800, lineHeight: 1.05, letterSpacing: '-0.03em', margin: '0 0 22px', background: 'linear-gradient(135deg, #00D4FF, #00E5A0)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
                 Surgically Scored.
-              </motion.h1>
-              <motion.p initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.4 }}
+              </Motion.h1>
+              <Motion.p initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.4 }}
                 style={{ fontSize: '1rem', color: 'rgba(255,255,255,0.5)', lineHeight: 1.75, maxWidth: '460px', marginBottom: '36px' }}>
                 Upload your PDF. Get an ATS score, keyword gap analysis, and AI-powered rewrite suggestions — all in under 10 seconds.
-              </motion.p>
-              <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.5 }} style={{ display: 'flex', gap: '14px', flexWrap: 'wrap' }}>
+              </Motion.p>
+              <Motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.5 }} style={{ display: 'flex', gap: '14px', flexWrap: 'wrap' }}>
                 <button onClick={handleAnalyseClick} style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', padding: '13px 28px', background: 'linear-gradient(135deg, #00D4FF, #00E5A0)', border: 'none', borderRadius: '10px', color: '#05070d', fontWeight: 700, fontSize: '0.9rem', cursor: 'pointer', letterSpacing: '0.01em', fontFamily: 'inherit' }}>
                   {user ? 'Go to Dashboard' : 'Analyse My Resume'} <ArrowRight size={16} />
                 </button>
@@ -705,8 +703,8 @@ export default function LandingPage() {
                     Create Free Account
                   </button>
                 )}
-              </motion.div>
-              <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.8 }}
+              </Motion.div>
+              <Motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.8 }}
                 style={{ display: 'flex', gap: '22px', marginTop: '36px', paddingTop: '28px', borderTop: '1px solid rgba(255,255,255,0.06)', flexWrap: 'wrap' }}>
                 {[
                   { icon: CheckCircle, text: user ? `Hi, ${user.name?.split(' ')[0] || 'there'}! 👋` : 'No account required' },
@@ -718,25 +716,25 @@ export default function LandingPage() {
                     <span style={{ fontSize: '0.78rem', color: 'rgba(255,255,255,0.35)' }}>{text}</span>
                   </div>
                 ))}
-              </motion.div>
+              </Motion.div>
             </div>
-            <div style={{ display: 'flex', justifyContent: 'center' }}>
+            <div className="landing-hero-preview" style={{ display: 'flex', justifyContent: 'center' }}>
               <ScorePreview />
             </div>
           </div>
         </div>
-      </motion.section>
+      </Motion.section>
 
       {/* Scroll indicator */}
-      <motion.div animate={{ y: [0, 8, 0] }} transition={{ duration: 2, repeat: Infinity }}
+      <Motion.div className="landing-scroll-indicator" animate={{ y: [0, 8, 0] }} transition={{ duration: 2, repeat: Infinity }}
         style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '7px', marginTop: '-56px', marginBottom: '56px', position: 'relative', zIndex: 10 }}>
         <span style={{ fontSize: '0.65rem', color: 'rgba(255,255,255,0.2)', letterSpacing: '0.15em', textTransform: 'uppercase' }}>Scroll</span>
         <ChevronDown size={15} color="rgba(255,255,255,0.2)" />
-      </motion.div>
+      </Motion.div>
 
       {/* ── STATS BAR ── */}
       <section style={{ position: 'relative', zIndex: 10, padding: '56px 48px', borderTop: '1px solid rgba(255,255,255,0.06)', borderBottom: '1px solid rgba(255,255,255,0.06)', background: 'rgba(13,17,23,0.6)' }}>
-        <div style={{ maxWidth: '860px', margin: '0 auto', display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '36px' }}>
+        <div className="landing-stats-grid" style={{ maxWidth: '860px', margin: '0 auto', display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '36px' }}>
           <AnimatedStat value={94} suffix="%" label="ATS Pass Rate" delay={0} />
           <AnimatedStat value={8} suffix="s" label="Avg Analysis Time" delay={150} />
           <AnimatedStat value={6} suffix="+" label="Score Categories" delay={300} />
@@ -747,14 +745,14 @@ export default function LandingPage() {
       {/* ── HOW IT WORKS ── */}
       <section id="how-it-works" style={{ position: 'relative', zIndex: 10, padding: '110px 48px' }}>
         <div style={{ maxWidth: '1200px', margin: '0 auto' }}>
-          <motion.div initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} style={{ textAlign: 'center', marginBottom: '64px' }}>
+          <Motion.div initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} style={{ textAlign: 'center', marginBottom: '64px' }}>
             <span style={{ display: 'inline-block', padding: '4px 14px', background: 'rgba(0,229,160,0.08)', border: '1px solid rgba(0,229,160,0.2)', borderRadius: '20px', fontSize: '0.72rem', color: '#00E5A0', letterSpacing: '0.06em', marginBottom: '18px' }}>HOW IT WORKS</span>
             <h2 style={{ fontSize: 'clamp(1.8rem, 4vw, 2.9rem)', fontWeight: 800, letterSpacing: '-0.03em', color: '#f0f0f0', marginBottom: '14px', lineHeight: 1.1 }}>
               From upload to insights<br />
               <span style={{ background: 'linear-gradient(135deg, #00D4FF, #00E5A0)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>in four steps.</span>
             </h2>
             <p style={{ fontSize: '0.95rem', color: 'rgba(255,255,255,0.4)', maxWidth: '460px', margin: '0 auto', lineHeight: 1.7 }}>No fluff. No lengthy onboarding. Drop your resume, get a comprehensive breakdown that actually helps you improve.</p>
-          </motion.div>
+          </Motion.div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))', gap: '20px' }}>
             {steps.map((step, i) => <StepCard key={step.title} {...step} delay={i * 0.1} />)}
           </div>
@@ -763,8 +761,8 @@ export default function LandingPage() {
 
       {/* ── FEATURES ── */}
       <section id="features" style={{ position: 'relative', zIndex: 10, padding: '110px 48px', background: 'rgba(13,17,23,0.6)', borderTop: '1px solid rgba(255,255,255,0.06)' }}>
-        <div style={{ maxWidth: '1200px', margin: '0 auto', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '72px', alignItems: 'center' }}>
-          <motion.div initial={{ opacity: 0, x: -28 }} whileInView={{ opacity: 1, x: 0 }} viewport={{ once: true }} transition={{ duration: 0.7 }}>
+        <div className="landing-feature-grid" style={{ maxWidth: '1200px', margin: '0 auto', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '72px', alignItems: 'center' }}>
+          <Motion.div initial={{ opacity: 0, x: -28 }} whileInView={{ opacity: 1, x: 0 }} viewport={{ once: true }} transition={{ duration: 0.7 }}>
             <span style={{ display: 'inline-block', padding: '4px 14px', background: 'rgba(255,179,71,0.08)', border: '1px solid rgba(255,179,71,0.2)', borderRadius: '20px', fontSize: '0.72rem', color: '#FFB347', letterSpacing: '0.06em', marginBottom: '18px' }}>EVERYTHING YOU NEED</span>
             <h2 style={{ fontSize: 'clamp(1.7rem, 3.5vw, 2.5rem)', fontWeight: 800, letterSpacing: '-0.03em', lineHeight: 1.1, color: '#f0f0f0', marginBottom: '18px' }}>
               Not just a score.<br />
@@ -776,7 +774,7 @@ export default function LandingPage() {
             <button onClick={handleAnalyseClick} style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', padding: '12px 26px', background: 'linear-gradient(135deg, #00D4FF, #00E5A0)', border: 'none', borderRadius: '10px', color: '#05070d', fontWeight: 700, fontSize: '0.88rem', cursor: 'pointer', fontFamily: 'inherit' }}>
               Get Your Free Analysis <ArrowRight size={15} />
             </button>
-          </motion.div>
+          </Motion.div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
             {features.map((f, i) => <FeatureRow key={f.title} {...f} index={i} />)}
           </div>
@@ -786,7 +784,7 @@ export default function LandingPage() {
       {/* ── FINAL CTA ── */}
       <section style={{ position: 'relative', zIndex: 10, padding: '130px 48px', textAlign: 'center', overflow: 'hidden' }}>
         <div style={{ position: 'absolute', inset: 0, background: 'radial-gradient(ellipse at center, rgba(0,212,255,0.04) 0%, transparent 70%)', pointerEvents: 'none' }} />
-        <motion.div initial={{ opacity: 0, y: 40 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1] }}
+        <Motion.div initial={{ opacity: 0, y: 40 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1] }}
           style={{ maxWidth: '620px', margin: '0 auto', position: 'relative' }}>
           <span style={{ display: 'inline-block', padding: '4px 14px', background: 'rgba(0,212,255,0.08)', border: '1px solid rgba(0,212,255,0.2)', borderRadius: '20px', fontSize: '0.72rem', color: '#00D4FF', letterSpacing: '0.06em', marginBottom: '22px' }}>
             {user ? `WELCOME BACK, ${user.name?.toUpperCase().split(' ')[0] || 'USER'}` : 'FREE TO USE. NO SIGN-UP.'}
@@ -811,35 +809,120 @@ export default function LandingPage() {
               </button>
             )}
           </div>
-        </motion.div>
+        </Motion.div>
       </section>
 
       {/* ── FOOTER ── */}
-      <footer style={{ position: 'relative', zIndex: 10, padding: '28px 48px', borderTop: '1px solid rgba(255,255,255,0.06)', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '14px', textAlign: 'center' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '9px' }}>
-          <div style={{ width: '22px', height: '22px', background: 'linear-gradient(135deg, #00D4FF, #00E5A0)', borderRadius: '6px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            <FileText size={11} color="#05070d" />
+      <footer className="landing-footer">
+        <div className="landing-footer-inner">
+          <div className="landing-footer-grid">
+            <div className="landing-footer-brand">
+              <a href="/" className="landing-footer-logo">
+                <span><FileText size={15} /></span>
+                ResumeAI
+              </a>
+              <p>Practical resume insights to help you prepare for your next opportunity.</p>
+              <a
+                className="landing-footer-social"
+                href="https://github.com/ShobhitGupta1512/ai-resume-analyser"
+                target="_blank"
+                rel="noreferrer"
+                aria-label="ResumeAI project on GitHub"
+                title="View the project on GitHub"
+              >
+                <Github size={17} />
+              </a>
+            </div>
+
+            <nav className="landing-footer-column" aria-label="Product links">
+              <h2>Product</h2>
+              <a href="#how-it-works">How it works</a>
+              <a href="#features">Features</a>
+              <button type="button" onClick={handleAnalyseClick}>Analyse a resume</button>
+            </nav>
+
+            <nav className="landing-footer-column" aria-label="Workspace links">
+              <h2>Workspace</h2>
+              <button type="button" onClick={() => user ? navigate('/dashboard') : openLogin()}>Dashboard</button>
+              <button type="button" onClick={() => user ? navigate('/history') : openLogin()}>Analysis history</button>
+              <button type="button" onClick={() => user ? navigate('/analysis') : openLogin()}>New analysis</button>
+            </nav>
+
+            <nav className="landing-footer-column" aria-label="Account links">
+              <h2>Account</h2>
+              {user ? (
+                <>
+                  <button type="button" onClick={() => navigate('/dashboard')}>My dashboard</button>
+                  <button type="button" onClick={handleLogout}>Sign out</button>
+                </>
+              ) : (
+                <>
+                  <button type="button" onClick={openLogin}>Sign in</button>
+                  <button type="button" onClick={openRegister}>Create an account</button>
+                </>
+              )}
+            </nav>
+
+            <div className="landing-footer-column landing-footer-project">
+              <h2>Project</h2>
+              <a href="https://github.com/ShobhitGupta1512/ai-resume-analyser" target="_blank" rel="noreferrer">GitHub repository</a>
+              <span>Built with React, Node.js, and AI.</span>
+            </div>
           </div>
-          <span style={{ fontWeight: 700, fontSize: '0.9rem', color: 'rgba(255,255,255,0.3)' }}>ResumeAI</span>
+
+          <div className="landing-footer-bottom">
+            <span>© {new Date().getFullYear()} ResumeAI. All rights reserved.</span>
+            <span>Built to make resume feedback easier to act on.</span>
+          </div>
         </div>
-        {!user && (
-          <div style={{ display: 'flex', gap: '10px', justifyContent: 'center', flexWrap: 'wrap' }}>
-            <button onClick={openLogin} style={{ background: 'none', border: 'none', color: 'rgba(255,255,255,0.75)', fontSize: '0.88rem', cursor: 'pointer', fontFamily: 'inherit' }}>Sign In</button>
-            <button onClick={openRegister} style={{ background: 'none', border: 'none', color: 'rgba(255,255,255,0.75)', fontSize: '0.88rem', cursor: 'pointer', fontFamily: 'inherit' }}>Register</button>
-          </div>
-        )}
-        <span style={{ fontSize: '0.72rem', color: 'rgba(255,255,255,0.2)' }}>Built with Node.js + LLaMA 3.1 · © {new Date().getFullYear()}</span>
       </footer>
 
       <style>{`
+        .landing-footer {
+          position: relative;
+          z-index: 10;
+          border-top: 1px solid rgba(255,255,255,.1);
+          background: #171b23;
+          color: #e8ebf1;
+        }
+        .landing-footer-inner { width: min(1200px, 100%); margin: 0 auto; padding: 48px 32px 22px; }
+        .landing-footer-grid { display: grid; grid-template-columns: 1.35fr repeat(4, minmax(0, 1fr)); gap: 30px; padding: 0 0 38px; }
+        .landing-footer-brand { min-width: 0; }
+        .landing-footer-logo { display: inline-flex; align-items: center; gap: 9px; color: #f5f7fa; font-size: 1.05rem; font-weight: 800; letter-spacing: -.025em; }
+        .landing-footer-logo > span { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 8px; color: #071116; background: linear-gradient(135deg, #72d8ee, #83e2b2); }
+        .landing-footer-brand p { max-width: 230px; margin: 15px 0 17px; color: #9ba4b2; font-size: .78rem; line-height: 1.7; }
+        .landing-footer-social { width: 34px; height: 34px; display: inline-grid; place-items: center; border: 1px solid rgba(255,255,255,.14); border-radius: 50%; color: #c7ced8; transition: color .18s ease, border-color .18s ease, background .18s ease; }
+        .landing-footer-social:hover { color: #fff; border-color: rgba(114,216,238,.5); background: rgba(114,216,238,.1); }
+        .landing-footer-column { min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 11px; }
+        .landing-footer-column h2 { margin: 4px 0 7px; color: #f1f3f6; font-size: .86rem; font-weight: 750; letter-spacing: 0; }
+        .landing-footer-column a, .landing-footer-column button, .landing-footer-column span { padding: 0; border: 0; color: #aab2bf; background: none; font: 500 .76rem var(--font-body, system-ui, sans-serif); line-height: 1.5; text-align: left; text-decoration: none; }
+        .landing-footer-column a:hover, .landing-footer-column button:hover { color: #75ddec; }
+        .landing-footer-column button { cursor: pointer; }
+        .landing-footer-bottom { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-top: 18px; border-top: 1px solid rgba(255,255,255,.1); color: #818b99; font-size: .7rem; }
         @media (max-width: 900px) { .hamburger-btn { display: flex !important; } }
         @media (max-width: 768px) {
-          section > div[style*="grid-template-columns: 1fr 1fr"] { grid-template-columns: 1fr !important; gap: 40px !important; }
-          nav { padding: 16px 20px !important; }
+          .landing-hero-wrap { min-height: auto !important; padding: 98px 20px 48px !important; }
+          .landing-hero-grid, .landing-feature-grid { grid-template-columns: minmax(0, 1fr) !important; gap: 38px !important; max-width: 560px !important; }
+          .landing-hero-copy { min-width: 0; }
+          .landing-hero-title { font-size: clamp(2rem, 9vw, 3rem) !important; }
+          .landing-hero-preview { width: 100%; }
+          .landing-scroll-indicator { margin-top: -20px !important; margin-bottom: 34px !important; }
           section { padding-left: 20px !important; padding-right: 20px !important; }
+          .landing-footer-inner { padding: 40px 24px 20px; }
+          .landing-footer-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px 22px; }
+          .landing-footer-brand { grid-column: span 3; }
+          .landing-footer-brand p { max-width: 360px; }
+          .landing-footer-bottom { align-items: flex-start; flex-direction: column; gap: 5px; }
         }
         @media (max-width: 560px) {
-          div[style*="grid-template-columns: repeat(4, 1fr)"] { grid-template-columns: repeat(2, 1fr) !important; }
+          .landing-stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 24px !important; }
+          .landing-footer-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 26px 18px; }
+          .landing-footer-brand { grid-column: span 2; }
+          .landing-footer-project { grid-column: span 2; }
+        }
+        @media (max-width: 360px) {
+          .landing-footer-grid { grid-template-columns: minmax(0, 1fr); }
+          .landing-footer-brand, .landing-footer-project { grid-column: auto; }
         }
       `}</style>
     </div>
