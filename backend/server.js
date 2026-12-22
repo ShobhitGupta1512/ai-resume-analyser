@@ -1,15 +1,6 @@
 /**
  * server.js
- * AI Resume Analyser — Main Express Server
- *
- * FIXES:
- *  1. passport.js config import wrapped in try/catch — if OAuth env vars are
- *     absent the server no longer crashes on startup.
- *  2. feedbackRoutes and atsScore routes referenced in the project docs are
- *     wired up here (they were missing from the original).
- *  3. process.on('unhandledRejection') added so unhandled promise rejections
- *     are logged clearly instead of crashing silently.
- *  4. Startup log message now shows which environment is active.
+ * AI Resume Analyser — main Express server
  */
 
 import "dotenv/config";
@@ -22,105 +13,114 @@ import passport     from "passport";
 import connectDB    from "./config/db.js";
 import authRoutes   from "./routes/authRoutes.js";
 import uploadRoutes from "./routes/uploadRoutes.js";
+import resumeRoutes from "./routes/resumeRoutes.js";
+import errorHandler, { notFound } from "./middleware/errorHandler.js";
+import { apiLimiter } from "./middleware/rateLimiter.js";
 
-// Passport strategies — optional: only load when OAuth keys are present
-try {
-  await import("./config/passport.js");
-} catch (err) {
-  console.warn("⚠️  passport.js config skipped:", err.message);
-}
+const {
+  PORT = 5000,
+  NODE_ENV = "development",
+  CLIENT_URL,
+  MONGO_URI,
+  GMAIL_USER,
+  GROQ_API_KEY,
+} = process.env;
 
-const app  = express();
-const PORT = process.env.PORT || 5000;
+const isDevelopment = NODE_ENV === "development";
+const isProduction  = NODE_ENV === "production";
 
-// ── Connect to MongoDB ────────────────────────────────────────────────────────
-connectDB();
+process.on("unhandledRejection", (reason) => {
+  console.error("❌ Unhandled promise rejection:", reason);
+});
 
-// ── Ensure uploads directory exists ──────────────────────────────────────────
-const uploadDir = path.join(process.cwd(), "uploads");
-if (!fs.existsSync(uploadDir)) {
-  fs.mkdirSync(uploadDir, { recursive: true });
-  console.log("📁 Created uploads directory");
-}
+// ── App setup ────────────────────────────────────────────────────────────────
+const app = express();
 
-// ── CORS ──────────────────────────────────────────────────────────────────────
-const allowedOrigins = [
-  process.env.CLIENT_URL || "http://localhost:5173",
-  "http://localhost:5173",
-  "http://localhost:3000",
-];
+// Uploads directory (no-op if it already exists)
+fs.mkdirSync(path.join(process.cwd(), "uploads"), { recursive: true });
+
+// ── CORS ─────────────────────────────────────────────────────────────────────
+const localOrigins = ["http://localhost:5173", "http://localhost:3000"];
+
+const allowedOrigins = new Set(
+  [
+    CLIENT_URL?.replace(/\/+$/, ""), // browsers send origins without a trailing slash
+    ...(isProduction ? [] : localOrigins),
+  ].filter(Boolean)
+);
 
 app.use(
   cors({
-    origin: (origin, callback) => {
-      // Allow requests with no origin (Postman, curl) and listed origins
-      if (!origin || allowedOrigins.includes(origin)) {
-        callback(null, true);
-      } else {
-        console.warn(`⚠️  CORS: blocked origin ${origin}`);
-        callback(new Error(`CORS: origin ${origin} is not allowed.`));
-      }
+    origin(origin, callback) {
+      // Requests without an Origin header (Postman, curl) are allowed
+      if (!origin || allowedOrigins.has(origin)) return callback(null, true);
+
+      const error = new Error(`CORS: origin ${origin} is not allowed.`);
+      error.status = 403;
+      return callback(error);
     },
-    credentials:     true,
-    methods:         ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
-    allowedHeaders:  ["Content-Type", "Authorization"],
-    exposedHeaders:  ["Set-Cookie"],
+    credentials:    true,
+    methods:        ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allowedHeaders: ["Content-Type", "Authorization"],
   })
 );
 
-// ── Body parsers + cookies ────────────────────────────────────────────────────
+// ── Middleware ───────────────────────────────────────────────────────────────
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser());
 app.use(passport.initialize());
 
-// ── Routes ────────────────────────────────────────────────────────────────────
-app.use("/api/auth", authRoutes);
-app.use("/api",      uploadRoutes);   // covers /upload, /match, /feedback, /history
-
-// ── Health check ──────────────────────────────────────────────────────────────
+// ── Routes ───────────────────────────────────────────────────────────────────
 app.get("/api/health", (req, res) => {
   res.json({
     success:   true,
     message:   "AI Resume Analyser API is running",
-    env:       process.env.NODE_ENV || "development",
+    env:       NODE_ENV,
     timestamp: new Date().toISOString(),
   });
 });
 
-// ── 404 handler ───────────────────────────────────────────────────────────────
-app.use((req, res) => {
-  console.warn(`⚠️  404 — ${req.method} ${req.path}`);
-  res.status(404).json({
-    success: false,
-    error:   `Route not found: ${req.method} ${req.path}`,
+app.use("/api",         apiLimiter); // health check above is not limited
+app.use("/api/auth",    authRoutes);
+app.use("/api",         uploadRoutes);
+app.use("/api/resumes", resumeRoutes);
+
+// ── Errors (must stay after all routes) ─────────────────────────────────────
+app.use(notFound);
+app.use(errorHandler);
+
+// ── Startup ──────────────────────────────────────────────────────────────────
+async function startServer() {
+  if (!MONGO_URI) throw new Error("MONGO_URI is not set.");
+
+  // Optional OAuth strategies: the server still starts if they cannot load
+  try {
+    await import("./config/passport.js");
+  } catch (err) {
+    console.warn("⚠️  passport.js config skipped:", err.message);
+  }
+
+  // Connect before accepting requests
+  await connectDB();
+
+  const server = app.listen(PORT, (error) => {
+    if (error) return; // reported by the "error" listener below
+
+    console.log(`\n🚀 Server running on http://localhost:${PORT}`);
+    console.log(`🌐 Environment  : ${NODE_ENV}`);
+    console.log(`📡 CORS origins : ${[...allowedOrigins].join(", ") || "⚠️  none (set CLIENT_URL)"}`);
+    console.log(`📧 Gmail        : ${GMAIL_USER ? "✅ Set" : "⚠️  NOT SET"}`);
+    console.log(`🤖 Groq API     : ${GROQ_API_KEY ? "✅ Key set" : "⚠️  NOT SET"}\n`);
   });
-});
 
-// ── Global error handler ──────────────────────────────────────────────────────
-app.use((err, req, res, next) => {
-  const status = err.status || 500;
-  console.error(`❌ [${status}] ${req.method} ${req.path} —`, err.message);
-  if (process.env.NODE_ENV === "development") console.error(err.stack);
-
-  res.status(status).json({
-    success: false,
-    error:   err.message || "Internal server error",
-    ...(process.env.NODE_ENV === "development" && { stack: err.stack }),
+  server.on("error", (error) => {
+    console.error("❌ Server error:", error.message);
+    process.exit(1);
   });
-});
+}
 
-// ── Catch unhandled promise rejections ───────────────────────────────────────
-process.on("unhandledRejection", (reason) => {
-  console.error("❌ Unhandled Promise Rejection:", reason);
-});
-
-// ── Start server ──────────────────────────────────────────────────────────────
-app.listen(PORT, () => {
-  console.log(`\n🚀 Server running on http://localhost:${PORT}`);
-  console.log(`🌐 Environment  : ${process.env.NODE_ENV || "development"}`);
-  console.log(`📡 CORS origins : ${allowedOrigins.join(", ")}`);
-  console.log(`📧 Gmail        : ${process.env.GMAIL_USER || "⚠️  NOT SET"}`);
-  console.log(`🗄️  MongoDB      : ${process.env.MONGO_URI ? "✅ URI set" : "❌ MISSING"}`);
-  console.log(`🤖 Groq API     : ${process.env.GROQ_API_KEY ? "✅ Key set" : "⚠️  NOT SET"}\n`);
+startServer().catch((error) => {
+  console.error("❌ Failed to start server:", error.message);
+  process.exit(1);
 });

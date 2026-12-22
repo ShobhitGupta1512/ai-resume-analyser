@@ -157,7 +157,7 @@ docker-compose.override.yml
 
 # ==============================
 
-models/
+/models/
 ai-cache/
 
 # ==============================

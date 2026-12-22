@@ -5,19 +5,17 @@
  * FIXES:
  *  1. User model import was "../models/user.js" (lowercase u) — on case-sensitive
  *     file systems (Linux/prod) this throws "Cannot find module". Fixed to "../models/User.js".
- *  2. addResumeEntry() no longer calls save() internally; the route must call
- *     user.save() explicitly (done below).
- *  3. History save wrapped in its own try/catch so a DB error never blocks
- *     the analysis response being sent to the client.
- *  4. matchResult defaults to null (not undefined) so JSON response is clean.
- *  5. Feedback route: 'sections' validation was the only guard — added graceful
+ *  2. Resume uploads and analysis results are persisted in the Resume collection.
+ *  3. matchResult defaults to null (not undefined) so JSON response is clean.
+ *  4. Feedback route: 'sections' validation was the only guard — added graceful
  *     fallback for missing atsScore/matchResult.
- *  6. All responses consistently use { success: true/false, ... }.
- *  7. parsePDF helper: added page-break newline fix to prevent merged words
+ *  5. All responses consistently use { success: true/false, ... }.
+ *  6. parsePDF helper: added page-break newline fix to prevent merged words
  *     across page boundaries.
  */
 
 import express       from "express";
+import mongoose      from "mongoose";
 import multer        from "multer";
 import PDFParser     from "pdf2json";
 import fs            from "fs";
@@ -31,6 +29,7 @@ import { matchJobDescription } from "../utils/matchJobDescription.js";
 import { generateFeedback }    from "../utils/generateFeedback.js";
 import { protect }             from "../middleware/authMiddleware.js";
 import User                    from "../models/User.js"; // ← fixed casing
+import Resume                  from "../models/Resume.js";
 
 const router = express.Router();
 
@@ -200,33 +199,32 @@ router.post(
       };
     }
 
-    // ── 7. Delete temp file ───────────────────────────────────────────────────
-    deleteFile(filePath);
-
-    // ── 8. Save to history (non-blocking — never fails the response) ──────────
-    try {
-      const user = await User.findById(req.user.id);
-      if (user) {
-        user.addResumeEntry({           // synchronous mutation
-          fileName:    resumeFile.originalname,
-          atsScore:    atsScore.totalScore,
-          grade:       atsScore.grade,
-          sections,
-          sectionDetection,
-          skills:      { grouped, all, totalCount },
-          matchResult,
-          feedback,
-        });
-        await user.save();             // single save call
-      }
-    } catch (historyErr) {
-      console.warn("⚠️  Could not save resume history:", historyErr.message);
-    }
+    // Keep the uploaded file and save its complete analysis in the Resume collection.
+    const resume = await Resume.create({
+      userId: req.user.id,
+      fileName: resumeFile.filename,
+      originalName: resumeFile.originalname,
+      fileUrl: resumeFile.path,
+      storageKey: resumeFile.filename,
+      fileSize: resumeFile.size,
+      mimeType: resumeFile.mimetype,
+      extractedText: normText,
+      atsScore: atsScore.totalScore,
+      grade: atsScore.grade,
+      sections,
+      sectionDetection,
+      skills: { grouped, all, totalCount },
+      matchResult,
+      feedback,
+      status: "completed",
+      analyzedAt: new Date(),
+    });
 
     // ── 9. Send response ──────────────────────────────────────────────────────
     return res.status(200).json({
       success:  true,
       message:  "Resume analysed successfully.",
+      resumeId: resume._id,
       filename: resumeFile.originalname,
       sections: {
         contact:        sections.contact        || null,
@@ -316,7 +314,25 @@ router.get("/history", protect, async (req, res) => {
     if (!user) {
       return res.status(404).json({ success: false, error: "User not found." });
     }
-    return res.status(200).json({ success: true, history: user.resumeHistory });
+    const resumes = await Resume.find({ userId: req.user.id })
+      .sort({ createdAt: -1 })
+      .select("-extractedText");
+    const history = [
+      ...resumes.map((resume) => ({
+        _id: resume._id,
+        uploadedAt: resume.createdAt,
+        fileName: resume.originalName || resume.fileName,
+        atsScore: resume.atsScore,
+        grade: resume.grade,
+        sections: resume.sections,
+        sectionDetection: resume.sectionDetection,
+        skills: resume.skills,
+        matchResult: resume.matchResult,
+        feedback: resume.feedback,
+      })),
+      ...user.resumeHistory,
+    ].sort((a, b) => new Date(b.uploadedAt) - new Date(a.uploadedAt));
+    return res.status(200).json({ success: true, history });
   } catch (error) {
     console.error("❌ History fetch error:", error.message);
     return res.status(500).json({ success: false, error: "Failed to fetch history." });
@@ -328,6 +344,18 @@ router.get("/history", protect, async (req, res) => {
 // ══════════════════════════════════════════════════════════════════════════════
 router.delete("/history/:id", protect, async (req, res) => {
   try {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(404).json({ success: false, error: "History entry not found." });
+    }
+
+    const resume = await Resume.findOneAndDelete({
+      _id: req.params.id,
+      userId: req.user.id,
+    });
+    if (resume) {
+      return res.status(200).json({ success: true, message: "History entry deleted." });
+    }
+
     const user = await User.findById(req.user.id);
     if (!user) {
       return res.status(404).json({ success: false, error: "User not found." });

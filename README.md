@@ -13,7 +13,7 @@ This guide describes the current implementation and its integration boundaries. 
 - General resume-quality score and suggestions, separate from job-description compatibility.
 - Job-description keyword comparison and resume-improvement feedback, with rule-based feedback as a fallback.
 - Alternative section-heading and contextual section detection with confidence/status metadata.
-- Analysis history saved on the user's MongoDB document.
+- Uploaded PDFs are retained under `backend/uploads`; extracted text and analysis results are saved in the MongoDB `Resume` collection and linked to owners through `userId`. `User.resumes` can be populated to load the relationship.
 - A dashboard UI for score, skill, and section results.
 
 ## Technology and layout
@@ -32,7 +32,8 @@ backend/
   routes/authRoutes.js         Authentication endpoints
   routes/uploadRoutes.js       Upload, match, feedback, and history endpoints
   controllers/authController.js
-  models/User.js               Users and embedded resume history
+  models/User.js               Users, legacy embedded history, and Resume relation
+  models/Resume.js              Resume file metadata and complete analysis documents
   utils/                       Parsing, scoring, matching, and feedback
 frontend/
   src/App.jsx                  Route definitions
@@ -115,7 +116,7 @@ When omitted, the Vite proxy uses `http://localhost:5000`.
 3. Login checks the password and emails a login OTP. Verifying it returns a fresh access token and refresh-token cookie.
 4. The frontend stores the access token in local storage and sends it as `Authorization: Bearer <token>`. Axios sends cookies with requests and attempts a refresh after a 401 response.
 5. A signed-in user uploads a PDF and provides a target role and job description.
-6. The backend extracts text and sections, detects skills, calculates an ATS report, optionally matches job keywords, generates feedback, and saves an entry to the user's resume history.
+6. The backend extracts text and sections, detects skills, calculates an ATS report, optionally matches job keywords, generates feedback, retains the uploaded PDF under `backend/uploads`, and saves its metadata, extracted text, and analysis in a `Resume` document linked to the user.
 7. The frontend stores the response in `resumeStore` and navigates to `/dashboard`, where the general score, section detection status, job compatibility, and improvement feedback are shown.
 
 OTP challenges are held in backend process memory. They expire after 10 minutes and are lost if the server restarts; this is not a multi-instance OTP store.
