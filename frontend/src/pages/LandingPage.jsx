@@ -6,9 +6,16 @@ import {
   FileText, Zap, Target, TrendingUp, ArrowRight,
   CheckCircle, Brain, Shield, ChevronDown, Sparkles,
   X, Eye, EyeOff, Mail, Lock, User, ArrowLeft,
-  LogOut, LayoutDashboard, Github
+  LogOut, LayoutDashboard, Github, Linkedin, Globe
 } from 'lucide-react'
 import useAuthStore from '../store/auth/authStore'
+
+/* Fill these in. A link stays hidden while its value is empty. */
+const PORTFOLIO_URL = 'https://shobhitdev.online'
+const LINKEDIN_URL = 'https://www.linkedin.com/in/shobhitkumar-webdev/'
+const CONTACT_EMAIL = 'shobhitkumargupta1111@gmail.com'
+
+
 
 /* ═══════════════════════════════════════════════════════════
    GRID BACKGROUND
@@ -813,69 +820,137 @@ export default function LandingPage() {
       </section>
 
       {/* ── FOOTER ── */}
-      <footer className="landing-footer">
-        <div className="landing-footer-inner">
-          <div className="landing-footer-grid">
-            <div className="landing-footer-brand">
-              <a href="/" className="landing-footer-logo">
-                <img src="/logo.png" alt="" />
-                ResumeAI
-              </a>
-              <p>Practical resume insights to help you prepare for your next opportunity.</p>
-              <a
-                className="landing-footer-social"
-                href="https://github.com/ShobhitGupta1512/ai-resume-analyser"
-                target="_blank"
-                rel="noreferrer"
-                aria-label="ResumeAI project on GitHub"
-                title="View the project on GitHub"
-              >
-                <Github size={17} />
-              </a>
-            </div>
 
-            <nav className="landing-footer-column" aria-label="Product links">
-              <h2>Product</h2>
-              <a href="#how-it-works">How it works</a>
-              <a href="#features">Features</a>
-              <button type="button" onClick={handleAnalyseClick}>Analyse a resume</button>
-            </nav>
+<footer className="landing-footer">
+  <div className="landing-footer-inner">
+    <div className="landing-footer-grid">
 
-            <nav className="landing-footer-column" aria-label="Workspace links">
-              <h2>Workspace</h2>
-              <button type="button" onClick={() => user ? navigate('/dashboard') : openLogin()}>Dashboard</button>
-              <button type="button" onClick={() => user ? navigate('/history') : openLogin()}>Analysis history</button>
-              <button type="button" onClick={() => user ? navigate('/analysis') : openLogin()}>New analysis</button>
-            </nav>
+      {/* Brand */}
+      <div className="landing-footer-brand">
+        <a href="/" className="landing-footer-logo">
+          <img src="/logo.png" alt="ResumeAI logo" />
+          ResumeAI
+        </a>
 
-            <nav className="landing-footer-column" aria-label="Account links">
-              <h2>Account</h2>
-              {user ? (
-                <>
-                  <button type="button" onClick={() => navigate('/dashboard')}>My dashboard</button>
-                  <button type="button" onClick={handleLogout}>Sign out</button>
-                </>
-              ) : (
-                <>
-                  <button type="button" onClick={openLogin}>Sign in</button>
-                  <button type="button" onClick={openRegister}>Create an account</button>
-                </>
-              )}
-            </nav>
+        <p>
+          Practical resume insights to help you prepare
+          for your next opportunity.
+        </p>
 
-            <div className="landing-footer-column landing-footer-project">
-              <h2>Project</h2>
-              <a href="https://github.com/ShobhitGupta1512/ai-resume-analyser" target="_blank" rel="noreferrer">GitHub repository</a>
-              <span>Built with React, Node.js, and AI.</span>
-            </div>
-          </div>
+        <a
+          className="landing-footer-social"
+          href="https://github.com/ShobhitGupta1512/ai-resume-analyser"
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label="ResumeAI GitHub repository"
+        >
+          <Github size={17} />
+        </a>
+      </div>
 
-          <div className="landing-footer-bottom">
-            <span>© {new Date().getFullYear()} ResumeAI. All rights reserved.</span>
-            <span>Built to make resume feedback easier to act on.</span>
-          </div>
-        </div>
-      </footer>
+      {/* Product */}
+      <nav className="landing-footer-column" aria-label="Product links">
+        <h2>Product</h2>
+        <a href="#how-it-works">How it works</a>
+        <a href="#features">Features</a>
+        <button type="button" onClick={handleAnalyseClick}>
+          Analyse a resume
+        </button>
+      </nav>
+
+      {/* Workspace */}
+      <nav className="landing-footer-column" aria-label="Workspace links">
+        <h2>Workspace</h2>
+        <button
+          type="button"
+          onClick={() => user ? navigate('/dashboard') : openLogin()}
+        >
+          Dashboard
+        </button>
+        <button
+          type="button"
+          onClick={() => user ? navigate('/history') : openLogin()}
+        >
+          Analysis history
+        </button>
+        <button
+          type="button"
+          onClick={() => user ? navigate('/analysis') : openLogin()}
+        >
+          New analysis
+        </button>
+      </nav>
+
+      {/* Account */}
+      <nav className="landing-footer-column" aria-label="Account links">
+        <h2>Account</h2>
+
+        {user ? (
+          <>
+            <button type="button" onClick={() => navigate('/dashboard')}>
+              My dashboard
+            </button>
+            <button type="button" onClick={handleLogout}>
+              Sign out
+            </button>
+          </>
+        ) : (
+          <>
+            <button type="button" onClick={openLogin}>
+              Sign in
+            </button>
+            <button type="button" onClick={openRegister}>
+              Create an account
+            </button>
+          </>
+        )}
+      </nav>
+
+      {/* Developer connections */}
+      <div className="landing-footer-column landing-footer-connect">
+        <h2>Connect With Me</h2>
+
+        {PORTFOLIO_URL && (
+          <a href={PORTFOLIO_URL} target="_blank" rel="noopener noreferrer">
+            <Globe size={15} />
+            Portfolio
+          </a>
+        )}
+
+        <a href="https://github.com/ShobhitGupta1512" target="_blank" rel="noopener noreferrer">
+          <Github size={15} />
+          GitHub
+        </a>
+
+        {LINKEDIN_URL && (
+          <a href={LINKEDIN_URL} target="_blank" rel="noopener noreferrer">
+            <Linkedin size={15} />
+            LinkedIn
+          </a>
+        )}
+
+        {CONTACT_EMAIL && (
+          <a href={`mailto:${CONTACT_EMAIL}`}>
+            <Mail size={15} />
+            Email me
+          </a>
+        )}
+      </div>
+
+    </div>
+
+    {/* Bottom */}
+    <div className="landing-footer-bottom">
+      <span>
+        © {new Date().getFullYear()} ResumeAI. All rights reserved.
+      </span>
+
+      <span>
+        Designed & Developed with care by Shobhit Kumar.
+      </span>
+    </div>
+  </div>
+</footer>
 
       <style>{`
         .landing-footer {
@@ -909,21 +984,23 @@ export default function LandingPage() {
           .landing-scroll-indicator { margin-top: -20px !important; margin-bottom: 34px !important; }
           section { padding-left: 20px !important; padding-right: 20px !important; }
           .landing-footer-inner { padding: 40px 24px 20px; }
-          .landing-footer-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px 22px; }
-          .landing-footer-brand { grid-column: span 3; }
+          .landing-footer-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px 22px; }
+          .landing-footer-brand, .landing-footer-connect { grid-column: 1 / -1; }
           .landing-footer-brand p { max-width: 360px; }
-          .landing-footer-bottom { align-items: flex-start; flex-direction: column; gap: 5px; }
+          .landing-footer-bottom { align-items: flex-start; flex-direction: column; gap: 8px; }
         }
         @media (max-width: 560px) {
           .landing-stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 24px !important; }
-          .landing-footer-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 26px 18px; }
-          .landing-footer-brand { grid-column: span 2; }
-          .landing-footer-project { grid-column: span 2; }
         }
-        @media (max-width: 360px) {
+        @media (max-width: 420px) {
           .landing-footer-grid { grid-template-columns: minmax(0, 1fr); }
-          .landing-footer-brand, .landing-footer-project { grid-column: auto; }
+          .landing-footer-brand, .landing-footer-connect { grid-column: auto; }
         }
+
+        /* Developer connection links: same size and colours as the other columns */
+        .landing-footer-column.landing-footer-connect a { display: inline-flex; align-items: center; gap: 8px; transition: color .18s ease, transform .18s ease; }
+        .landing-footer-connect a svg { flex-shrink: 0; }
+        .landing-footer-column.landing-footer-connect a:hover { transform: translateX(3px); }
       `}</style>
     </div>
   )
