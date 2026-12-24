@@ -1,7 +1,6 @@
 import { createElement } from 'react'
 import { motion as Motion } from 'framer-motion'
 import { Link } from 'react-router-dom'
-import { FileText } from 'lucide-react'
 
 const styles = `
 .site-nav {
@@ -39,12 +38,9 @@ const styles = `
 .site-nav-mark {
   width: 32px;
   height: 32px;
-  display: grid;
   flex: 0 0 auto;
-  place-items: center;
   border-radius: 9px;
-  color: #071116;
-  background: linear-gradient(135deg, #72d8ee, #83e2b2);
+  object-fit: cover;
   box-shadow: 0 4px 16px rgba(0, 212, 255, .16);
 }
 .site-nav-suffix {
@@ -140,7 +136,7 @@ export default function SiteNavbar({
       >
         <div className="site-nav-inner">
           <Link className="site-nav-brand" to="/" onClick={onBrandClick} aria-label="ResumeAI home">
-            <span className="site-nav-mark"><FileText size={16} strokeWidth={2.3} /></span>
+            <img className="site-nav-mark" src="/logo.png" alt="" />
             <span>ResumeAI</span>
             {brandSuffix && <span className="site-nav-suffix" title={brandSuffix}>{brandSuffix}</span>}
           </Link>

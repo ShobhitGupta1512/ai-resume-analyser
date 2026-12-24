@@ -818,7 +818,7 @@ export default function LandingPage() {
           <div className="landing-footer-grid">
             <div className="landing-footer-brand">
               <a href="/" className="landing-footer-logo">
-                <span><FileText size={15} /></span>
+                <img src="/logo.png" alt="" />
                 ResumeAI
               </a>
               <p>Practical resume insights to help you prepare for your next opportunity.</p>
@@ -889,7 +889,7 @@ export default function LandingPage() {
         .landing-footer-grid { display: grid; grid-template-columns: 1.35fr repeat(4, minmax(0, 1fr)); gap: 30px; padding: 0 0 38px; }
         .landing-footer-brand { min-width: 0; }
         .landing-footer-logo { display: inline-flex; align-items: center; gap: 9px; color: #f5f7fa; font-size: 1.05rem; font-weight: 800; letter-spacing: -.025em; }
-        .landing-footer-logo > span { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 8px; color: #071116; background: linear-gradient(135deg, #72d8ee, #83e2b2); }
+        .landing-footer-logo > img { width: 30px; height: 30px; display: block; border-radius: 8px; object-fit: cover; }
         .landing-footer-brand p { max-width: 230px; margin: 15px 0 17px; color: #9ba4b2; font-size: .78rem; line-height: 1.7; }
         .landing-footer-social { width: 34px; height: 34px; display: inline-grid; place-items: center; border: 1px solid rgba(255,255,255,.14); border-radius: 50%; color: #c7ced8; transition: color .18s ease, border-color .18s ease, background .18s ease; }
         .landing-footer-social:hover { color: #fff; border-color: rgba(114,216,238,.5); background: rgba(114,216,238,.1); }
