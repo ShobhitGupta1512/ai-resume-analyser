@@ -11,6 +11,10 @@ import {
   loginUser,
   verifyLoginOTP,
   resendOtpAction,
+  requestPasswordReset,
+  resendPasswordResetOtp,
+  verifyPasswordResetOtp,
+  resetPassword,
   logoutUser,
   clearError,
 } from "./authActions";
@@ -29,6 +33,10 @@ const useAuthStore = create((set, get) => ({
   verifyLoginOTP: verifyLoginOTP(set, get),
 
   resendOtp: resendOtpAction(set),
+  requestPasswordReset: requestPasswordReset(set),
+  resendPasswordResetOtp: resendPasswordResetOtp(set),
+  verifyPasswordResetOtp: verifyPasswordResetOtp(set),
+  resetPassword: resetPassword(set),
   logoutUser: logoutUser(set),
 
   clearError: clearError(set),

@@ -116,7 +116,14 @@ function ModalSwitch({ text, link, onClick }) {
 /* ═══════════════════════════════════════════════════════════
    AUTH MODAL
 ═══════════════════════════════════════════════════════════ */
-const MODAL_MODES = { LOGIN: 'login', REGISTER: 'register', OTP_EMAIL: 'otp_email', OTP_LOGIN: 'otp_login' }
+const MODAL_MODES = {
+  LOGIN: 'login',
+  REGISTER: 'register',
+  OTP_EMAIL: 'otp_email',
+  OTP_LOGIN: 'otp_login',
+  OTP_PASSWORD_RESET: 'otp_password_reset',
+  NEW_PASSWORD: 'new_password',
+}
 
 function AuthModal({ isOpen, onClose, initialMode = MODAL_MODES.LOGIN }) {
   const navigate = useNavigate()
@@ -125,6 +132,10 @@ function AuthModal({ isOpen, onClose, initialMode = MODAL_MODES.LOGIN }) {
     verifyEmailOTP: verifyEmail,
     loginUser: login,
     verifyLoginOTP: verifyLogin,
+    requestPasswordReset,
+    resendPasswordResetOtp,
+    verifyPasswordResetOtp,
+    resetPassword,
     resendOtp,
     loading,
     error,
@@ -134,9 +145,12 @@ function AuthModal({ isOpen, onClose, initialMode = MODAL_MODES.LOGIN }) {
   const [mode, setMode] = useState(initialMode)
   const [showPass, setShowPass] = useState(false)
   const [pendingEmail, setPendingEmail] = useState('')
+  const [resetToken, setResetToken] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
   const [otp, setOtp] = useState(['', '', '', '', '', ''])
   const [otpTimer, setOtpTimer] = useState(0)
   const [localError, setLocalError] = useState('')
+  const [successMessage, setSuccessMessage] = useState('')
   const otpRefs = useRef([])
   const [form, setForm] = useState({ name: '', email: '', password: '' })
 
@@ -146,6 +160,9 @@ function AuthModal({ isOpen, onClose, initialMode = MODAL_MODES.LOGIN }) {
       setForm({ name: '', email: '', password: '' })
       setOtp(['', '', '', '', '', ''])
       setLocalError('')
+      setSuccessMessage('')
+      setResetToken('')
+      setConfirmPassword('')
       clearError?.()
     }
   }, [isOpen, initialMode])
@@ -213,6 +230,61 @@ function AuthModal({ isOpen, onClose, initialMode = MODAL_MODES.LOGIN }) {
     }
   }
 
+  const handleForgotPassword = async () => {
+    setLocalError('')
+    setSuccessMessage('')
+    const email = form.email.trim()
+    if (!email) return setLocalError('Enter your email address first.')
+    try {
+      await requestPasswordReset({ email })
+      setPendingEmail(email)
+      setOtp(['', '', '', '', '', ''])
+      setOtpTimer(60)
+      setSuccessMessage('If an account exists, a reset code has been sent.')
+      setMode(MODAL_MODES.OTP_PASSWORD_RESET)
+    } catch (e) {
+      setLocalError(e.message || 'Could not start password reset. Try again.')
+    }
+  }
+
+  const handleVerifyPasswordResetOtp = async () => {
+    setLocalError('')
+    const code = getOtpString()
+    if (code.length < 6) return setLocalError('Enter the 6-digit code.')
+    try {
+      const result = await verifyPasswordResetOtp({ email: pendingEmail, otp: code })
+      setResetToken(result.resetToken)
+      setConfirmPassword('')
+      setMode(MODAL_MODES.NEW_PASSWORD)
+    } catch (e) {
+      setLocalError(e.message || 'Invalid or expired code.')
+    }
+  }
+
+  const handleResetPassword = async () => {
+    setLocalError('')
+    setSuccessMessage('')
+    if (form.password.length < 8) {
+      return setLocalError('Your new password must be at least 8 characters.')
+    }
+    if (new TextEncoder().encode(form.password).length > 72) {
+      return setLocalError('Your new password must be no more than 72 bytes.')
+    }
+    if (form.password !== confirmPassword) {
+      return setLocalError('Passwords do not match.')
+    }
+    try {
+      await resetPassword({ resetToken, password: form.password })
+      setForm(f => ({ ...f, password: '' }))
+      setConfirmPassword('')
+      setResetToken('')
+      setMode(MODAL_MODES.LOGIN)
+      setSuccessMessage('Password changed. Sign in with your new password.')
+    } catch (e) {
+      setLocalError(e.message || 'Could not reset password. Request a new code.')
+    }
+  }
+
   const handleVerifyLogin = async () => {
     setLocalError('')
     const code = getOtpString()
@@ -227,10 +299,15 @@ function AuthModal({ isOpen, onClose, initialMode = MODAL_MODES.LOGIN }) {
   }
 
   const handleResend = async () => {
+    setLocalError('')
     try {
-      const purpose = mode === MODAL_MODES.OTP_EMAIL ? 'verify-email' : 'login'
-      await resendOtp({ email: pendingEmail, purpose })
-      setOtpTimer(120)
+      if (mode === MODAL_MODES.OTP_PASSWORD_RESET) {
+        await resendPasswordResetOtp({ email: pendingEmail })
+      } else {
+        const purpose = mode === MODAL_MODES.OTP_EMAIL ? 'verify-email' : 'login'
+        await resendOtp({ email: pendingEmail, purpose })
+      }
+      setOtpTimer(mode === MODAL_MODES.OTP_PASSWORD_RESET ? 60 : 120)
       setOtp(['', '', '', '', '', ''])
     } catch (e) {
       setLocalError(e.message || 'Could not resend code. Try again.')
@@ -289,6 +366,7 @@ function AuthModal({ isOpen, onClose, initialMode = MODAL_MODES.LOGIN }) {
               <div>
                 <ModalHeader title="Welcome back" sub="Sign in to your ResumeAI account" icon="👋" />
                 {displayError && <ErrorBox msg={displayError} />}
+                {successMessage && <p style={{ color: '#00E5A0', fontSize: '0.83rem', margin: '0 0 14px' }}>{successMessage}</p>}
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', marginBottom: '20px' }}>
                   <InputField icon={<Mail size={15} />} style={inputStyle} type="email" name="email" placeholder="Email address" value={form.email} onChange={handleField} onEnter={handleLogin} />
                   <div style={{ position: 'relative' }}>
@@ -301,6 +379,12 @@ function AuthModal({ isOpen, onClose, initialMode = MODAL_MODES.LOGIN }) {
                 <button style={btnPrimary} onClick={handleLogin} disabled={loading}>
                   {loading ? 'Signing in…' : 'Sign In →'}
                 </button>
+                <p style={{ textAlign: 'right', margin: '12px 0 0', fontSize: '0.82rem' }}>
+                  <button onClick={handleForgotPassword} disabled={loading}
+                    style={{ background: 'none', border: 'none', color: '#00D4FF', cursor: 'pointer', fontSize: 'inherit', padding: 0 }}>
+                    Forgot password?
+                  </button>
+                </p>
                 <ModalSwitch text="Don't have an account?" link="Create one" onClick={() => { setLocalError(''); clearError?.(); setMode(MODAL_MODES.REGISTER) }} />
               </div>
             )}
@@ -328,19 +412,26 @@ function AuthModal({ isOpen, onClose, initialMode = MODAL_MODES.LOGIN }) {
             )}
 
             {/* OTP */}
-            {(mode === MODAL_MODES.OTP_EMAIL || mode === MODAL_MODES.OTP_LOGIN) && (
+            {(mode === MODAL_MODES.OTP_EMAIL || mode === MODAL_MODES.OTP_LOGIN || mode === MODAL_MODES.OTP_PASSWORD_RESET) && (
               <div>
-                <button onClick={() => setMode(mode === MODAL_MODES.OTP_EMAIL ? MODAL_MODES.REGISTER : MODAL_MODES.LOGIN)}
+                <button onClick={() => {
+                  setLocalError('')
+                  setSuccessMessage('')
+                  clearError?.()
+                  setMode(mode === MODAL_MODES.OTP_EMAIL ? MODAL_MODES.REGISTER : MODAL_MODES.LOGIN)
+                }}
                   style={{ background: 'none', border: 'none', color: 'rgba(255,255,255,0.4)', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.8rem', marginBottom: '20px', padding: 0 }}>
                   <ArrowLeft size={13} /> Back
                 </button>
                 <ModalHeader
-                  title={mode === MODAL_MODES.OTP_EMAIL ? 'Verify your email' : 'Two-factor check'}
-                  sub={`We sent a 6-digit code to ${pendingEmail}`}
+                  title={mode === MODAL_MODES.OTP_EMAIL ? 'Verify your email' : mode === MODAL_MODES.OTP_PASSWORD_RESET ? 'Reset your password' : 'Two-factor check'}
+                  sub={mode === MODAL_MODES.OTP_PASSWORD_RESET
+                    ? `If an account exists for ${pendingEmail}, a 6-digit code was sent.`
+                    : `We sent a 6-digit code to ${pendingEmail}`}
                   icon="📬"
                 />
                 {displayError && <ErrorBox msg={displayError} />}
-                <div style={{ display: 'flex', gap: '10px', justifyContent: 'center', margin: '24px 0' }}>
+                <div style={{ display: 'flex', width: '100%', gap: '8px', justifyContent: 'center', margin: '24px 0' }}>
                   {otp.map((digit, i) => (
                     <input
                       key={i}
@@ -350,7 +441,7 @@ function AuthModal({ isOpen, onClose, initialMode = MODAL_MODES.LOGIN }) {
                       onKeyDown={e => handleOtpKey(i, e)}
                       maxLength={1}
                       style={{
-                        width: '46px', height: '54px', textAlign: 'center',
+                        width: '100%', maxWidth: '46px', minWidth: 0, flex: '1 1 0', height: '54px', textAlign: 'center',
                         background: digit ? 'rgba(0,212,255,0.08)' : 'rgba(255,255,255,0.04)',
                         border: digit ? '1px solid rgba(0,212,255,0.5)' : '1px solid rgba(255,255,255,0.1)',
                         borderRadius: '10px', color: '#00D4FF',
@@ -361,7 +452,11 @@ function AuthModal({ isOpen, onClose, initialMode = MODAL_MODES.LOGIN }) {
                   ))}
                 </div>
                 <button style={btnPrimary}
-                  onClick={mode === MODAL_MODES.OTP_EMAIL ? handleVerifyEmail : handleVerifyLogin}
+                  onClick={mode === MODAL_MODES.OTP_EMAIL
+                    ? handleVerifyEmail
+                    : mode === MODAL_MODES.OTP_PASSWORD_RESET
+                      ? handleVerifyPasswordResetOtp
+                      : handleVerifyLogin}
                   disabled={loading || getOtpString().length < 6}>
                   {loading ? 'Verifying…' : 'Verify Code →'}
                 </button>
@@ -371,6 +466,29 @@ function AuthModal({ isOpen, onClose, initialMode = MODAL_MODES.LOGIN }) {
                     : <button onClick={handleResend} style={{ background: 'none', border: 'none', color: '#00D4FF', cursor: 'pointer', fontSize: '0.82rem' }}>Resend code</button>
                   }
                 </div>
+              </div>
+            )}
+
+            {mode === MODAL_MODES.NEW_PASSWORD && (
+              <div>
+                <button onClick={() => {
+                  setMode(MODAL_MODES.LOGIN)
+                  setResetToken('')
+                  setConfirmPassword('')
+                  setForm(f => ({ ...f, password: '' }))
+                }}
+                  style={{ background: 'none', border: 'none', color: 'rgba(255,255,255,0.4)', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.8rem', marginBottom: '20px', padding: 0 }}>
+                  <ArrowLeft size={13} /> Back to sign in
+                </button>
+                <ModalHeader title="Choose a new password" sub="Use at least 8 characters for your new password." icon="🔐" />
+                {displayError && <ErrorBox msg={displayError} />}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', marginBottom: '20px' }}>
+                  <InputField icon={<Lock size={15} />} style={inputStyle} type="password" name="password" placeholder="New password" value={form.password} onChange={handleField} onEnter={handleResetPassword} autoComplete="new-password" />
+                  <InputField icon={<Lock size={15} />} style={inputStyle} type="password" name="confirmPassword" placeholder="Confirm new password" value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} onEnter={handleResetPassword} autoComplete="new-password" />
+                </div>
+                <button style={btnPrimary} onClick={handleResetPassword} disabled={loading}>
+                  {loading ? 'Updating password…' : 'Update Password →'}
+                </button>
               </div>
             )}
           </Motion.div>

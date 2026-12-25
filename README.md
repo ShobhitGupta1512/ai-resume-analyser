@@ -1,56 +1,88 @@
 # AI Resume Analyser
 
-A React and Express application for registering users, analysing PDF resumes, scoring ATS readiness, comparing a resume with a job description, and presenting the results in a dashboard.
+A full-stack application that reads a PDF resume, scores its quality, compares it with a job description and shows actionable feedback in a dashboard.
 
-This guide describes the current implementation and its integration boundaries. The dashboard is intentionally retained as the place to integrate additional project features; do not replace it when adding new analysis services.
+![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
+![Vite](https://img.shields.io/badge/Vite-frontend-646CFF?logo=vite&logoColor=white)
+![Node.js](https://img.shields.io/badge/Node.js-ESM-339933?logo=nodedotjs&logoColor=white)
+![Express](https://img.shields.io/badge/Express-5-000000?logo=express&logoColor=white)
+![MongoDB](https://img.shields.io/badge/MongoDB-Mongoose-47A248?logo=mongodb&logoColor=white)
 
-## Current functionality
+## Contents
 
-- Email OTP registration and two-step login.
-- Protected application pages using JWT access tokens and an HTTP-only refresh-token cookie.
-- PDF resume upload (maximum 5 MB) and text extraction.
-- Resume section and skill extraction.
-- General resume-quality score and suggestions, separate from job-description compatibility.
-- Job-description keyword comparison and resume-improvement feedback, with rule-based feedback as a fallback.
-- Alternative section-heading and contextual section detection with confidence/status metadata.
-- Uploaded PDFs are retained under `backend/uploads`; extracted text and analysis results are saved in the MongoDB `Resume` collection and linked to owners through `userId`. `User.resumes` can be populated to load the relationship.
-- A dashboard UI for score, skill, and section results.
+- [Features](#features)
+- [Architecture](#architecture)
+- [Getting started](#getting-started)
+- [Configuration](#configuration)
+- [API reference](#api-reference)
+- [Testing and quality](#testing-and-quality)
+- [Deployment](#deployment)
+- [Security and data handling](#security-and-data-handling)
+- [Known limitations](#known-limitations)
+- [Contributing](#contributing)
 
-## Technology and layout
+## Features
 
-| Area | Implementation |
+- **Secure sign-in:** email OTP verification, two-step login, JWT access tokens and an HTTP-only refresh cookie
+- **Resume parsing:** PDF text, section and skill extraction, including alternative section headings
+- **Quality score:** eight weighted dimensions totalling 100, each with checks and reasons
+- **Job matching:** a separate compatibility score with matched and missing skills
+- **Feedback:** AI suggestions through Groq, with a rule-based fallback
+- **Dashboard:** score gauge, skills, section status, job compatibility and improvements
+
+## Architecture
+
+```mermaid
+flowchart LR
+    U[Browser] --> F[React + Vite]
+    F -->|/api| B[Express API]
+    B --> M[(MongoDB)]
+    B --> D[uploads/ folder]
+    B --> G[Groq API]
+    B --> S[SMTP email]
+```
+
+| Layer | Technology |
 | --- | --- |
 | Frontend | React 19, Vite, React Router, Zustand, Axios |
-| Backend | Node.js ES modules, Express 5 |
-| Database | MongoDB with Mongoose |
-| PDF processing | `pdf2json` |
-| AI feedback | Groq API when `GROQ_API_KEY` is configured; rule-based fallback otherwise |
+| Backend | Node.js (ES modules), Express 5 |
+| Database | MongoDB, Mongoose |
+| PDF processing | pdf2json |
+| AI feedback | Groq API (optional) |
 
 ```text
 backend/
-  server.js                    Express app and route mounting
-  routes/authRoutes.js         Authentication endpoints
-  routes/uploadRoutes.js       Upload, match, feedback, and history endpoints
-  controllers/authController.js
-  models/User.js               Users, legacy embedded history, and Resume relation
-  models/Resume.js              Resume file metadata and complete analysis documents
-  utils/                       Parsing, scoring, matching, and feedback
+  server.js          App and route mounting
+  routes/            Authentication and upload endpoints
+  controllers/       Request handling
+  models/            User and Resume schemas
+  utils/             Parsing, scoring, matching, feedback
+  tests/fixtures/    Sample resume layouts
 frontend/
-  src/App.jsx                  Route definitions
-  src/pages/                   Landing, analysis, and dashboard pages
-  src/services/api.js          Axios client and API functions
-  src/hooks/useResumeUpload.js Upload workflow
-  src/store/resumeStore.js     Current analysis result state
-  src/components/dashboard/    Dashboard visualizations
+  src/pages/         Landing, analysis, dashboard
+  src/components/    Dashboard visualisations
+  src/services/      API client
+  src/hooks/         Upload workflow
+  src/store/         Zustand state
 ```
 
-## Run locally
+## Getting started
 
-Use two terminals from the repository root. Start the backend from its own directory so dotenv and the relative `uploads/` directory resolve as expected.
+### Prerequisites
 
-### Backend
+- A current Node.js LTS release and npm
+- A MongoDB connection string
+- An SMTP account for OTP emails
+- A Groq API key (optional)
 
-Create `backend/.env` (see [configuration](#configuration)), then:
+### Installation
+
+```powershell
+git clone https://github.com/ShobhitGupta1512/ai-resume-analyser.git
+cd ai-resume-analyser
+```
+
+**Terminal 1, backend** (create `backend/.env` first):
 
 ```powershell
 cd backend
@@ -58,9 +90,7 @@ npm install
 npm run dev
 ```
 
-The API defaults to `http://localhost:5000`.
-
-### Frontend
+**Terminal 2, frontend:**
 
 ```powershell
 cd frontend
@@ -68,38 +98,34 @@ npm install
 npm run dev
 ```
 
-Vite defaults to `http://localhost:5173` and proxies `/api` requests to `http://localhost:5000`. Set `VITE_API_BASE_URL` in the frontend environment if the backend is hosted elsewhere.
-
-Check backend readiness at `http://localhost:5000/api/health`.
+| Service | Local URL |
+| --- | --- |
+| Frontend | http://localhost:5173 |
+| API | http://localhost:5000 |
+| Health check | http://localhost:5000/api/health |
 
 ## Configuration
 
-Do not commit environment files or real credentials. The repository ignores `.env` files; provide values locally or through the deployment platform.
+Never commit `.env` files or real credentials.
 
-### Backend (`backend/.env`)
-
-Required for the main application:
+### `backend/.env`
 
 ```dotenv
+# Required
 MONGO_URI=<MongoDB connection string>
 JWT_ACCESS_SECRET=<long random secret>
 REFRESH_TOKEN_SECRET=<different long random secret>
 EMAIL_USER=<SMTP sender account>
 EMAIL_PASS=<SMTP app password>
-```
 
-Email configuration also accepts `GMAIL_USER` and `GMAIL_APP_PASSWORD` instead of `EMAIL_USER` and `EMAIL_PASS`. `JWT_SECRET` is a legacy fallback for both token secrets; use separate access and refresh secrets for new setups.
-
-Optional:
-
-```dotenv
+# Optional
 PORT=5000
 NODE_ENV=development
 CLIENT_URL=http://localhost:5173
 GROQ_API_KEY=<Groq API key>
 ```
 
-Without `GROQ_API_KEY`, feedback uses the local rule-based fallback. Email OTP flows require working SMTP credentials. MongoDB and JWT secrets are needed for authentication and protected endpoints.
+`GMAIL_USER` and `GMAIL_APP_PASSWORD` are accepted in place of the email variables. `JWT_SECRET` is a legacy fallback for both token secrets.
 
 ### Frontend (optional)
 
@@ -107,121 +133,110 @@ Without `GROQ_API_KEY`, feedback uses the local rule-based fallback. Email OTP f
 VITE_API_BASE_URL=http://localhost:5000
 ```
 
-When omitted, the Vite proxy uses `http://localhost:5000`.
+Leave this unset locally to use the Vite `/api` proxy.
 
-### Client-side routing in production
+## API reference
 
-The frontend uses React Router's `BrowserRouter` for paths such as `/dashboard` and
-`/history/:resumeId`. Configure the frontend host to serve `index.html` for
-application routes that do not match a static file. Otherwise, refreshing or
-opening a deep link directly may return the host's 404 page before React Router
-can render the application's 404 page. Keep `/api` requests routed to the
-backend; the exact rewrite rules depend on the deployment provider.
+All paths start with `/api`. Protected routes need `Authorization: Bearer <token>`.
 
-## Main user flow
-
-1. A user registers with a name, email, and password. The backend emails a verification OTP.
-2. The user verifies the OTP; the backend creates the account and returns an access token while setting a refresh-token cookie.
-3. Login checks the password and emails a login OTP. Verifying it returns a fresh access token and refresh-token cookie.
-4. The frontend stores the access token in local storage and sends it as `Authorization: Bearer <token>`. Axios sends cookies with requests and attempts a refresh after a 401 response.
-5. A signed-in user uploads a PDF and provides a target role and job description.
-6. The backend extracts text and sections, detects skills, calculates an ATS report, optionally matches job keywords, generates feedback, retains the uploaded PDF under `backend/uploads`, and saves its metadata, extracted text, and analysis in a `Resume` document linked to the user.
-7. The frontend stores the response in `resumeStore` and navigates to `/dashboard`, where the general score, section detection status, job compatibility, and improvement feedback are shown.
-
-OTP challenges are held in backend process memory. They expire after 10 minutes and are lost if the server restarts; this is not a multi-instance OTP store.
-
-The current analysis form requires a PDF, a target role, and a job description longer than 30 characters. The backend accepts PDFs up to 5 MB, rejects extracted text shorter than 50 characters, and rejects text when too little can be classified as resume content. Scanned/image-only PDFs are not OCR-processed; the response explains when OCR is required.
-
-## API overview
-
-All endpoints are prefixed with `/api`. Protected endpoints require a valid access token in the `Authorization` header.
-
-### Authentication
-
-| Method and path | Access | Input | Result |
+| Method | Path | Access | Purpose |
 | --- | --- | --- | --- |
-| `POST /api/auth/register` | Public | `{ name, email, password }` | Sends email-verification OTP |
-| `POST /api/auth/verify-email` | Public | `{ email, otp }` | Creates account; returns `{ accessToken, user }` |
-| `POST /api/auth/login` | Public | `{ email, password }` | Sends login OTP |
-| `POST /api/auth/verify-login` | Public | `{ email, otp }` | Returns `{ accessToken, user }` |
-| `POST /api/auth/resend-otp` | Public | `{ email, purpose }` | Resends OTP; purpose is `verify-email` or `login` |
-| `POST /api/auth/refresh` | Refresh cookie | Empty JSON body | Returns `{ accessToken }` |
-| `POST /api/auth/logout` | Refresh cookie | Empty JSON body | Revokes refresh token and clears cookie |
-| `GET /api/auth/me` | Protected | None | Returns the current safe user object |
+| POST | `/auth/register` | Public | Send verification OTP |
+| POST | `/auth/verify-email` | Public | Create account |
+| POST | `/auth/login` | Public | Send login OTP |
+| POST | `/auth/verify-login` | Public | Complete login |
+| POST | `/auth/resend-otp` | Public | Resend OTP |
+| POST | `/auth/refresh` | Cookie | New access token |
+| POST | `/auth/logout` | Cookie | Revoke session |
+| GET | `/auth/me` | Protected | Current user |
+| POST | `/upload` | Protected | Analyse a PDF (`resumeFile`, optional `jobDescription`) |
+| POST | `/match` | Protected | Match sections to a job description |
+| POST | `/feedback` | Protected | Generate feedback |
+| GET | `/history` | Protected | List history |
+| DELETE | `/history/:id` | Protected | Delete a history entry |
+| GET | `/health` | Public | API health |
 
-### Resume analysis
+Uploads are limited to 5 MB. The web form also requires a target role and a job description longer than 30 characters.
 
-| Method and path | Access | Input | Result |
-| --- | --- | --- | --- |
-| `POST /api/upload` | Protected | Multipart form: `resumeFile` PDF; optional `jobDescription` text (`resume` is accepted for older clients) | Analysis result described below |
-| `POST /api/match` | Protected | `{ sections, skillsAll?, jobDescription }` | `{ success, matchResult }` |
-| `POST /api/feedback` | Protected | `{ sections, atsScore?, matchResult?, jobDescription?, sectionDetection? }` | `{ success, feedback }` |
-| `GET /api/history` | Protected | None | `{ success, history }` |
-| `DELETE /api/history/:id` | Protected | History subdocument ID | Deletes that user's history entry |
-| `GET /api/health` | Public | None | API health and environment metadata |
-
-Successful upload responses contain:
-
-```text
-{
-  success,
-  message,
-  filename,
-  sections,
-  sectionDetection,
-  skills: { grouped, all, totalCount },
-  atsScore: { totalScore, generalScore, scoreType, maxScore, grade, label, color, categories, suggestions },
-  matchResult,  // includes jobCompatibilityScore; null without a job description
-  feedback
-}
-```
-
-`sections` contains `contact`, `summary`, `skills`, `experience`, `education`, `projects`, `certifications`, `awards`, `additional`, and `languages`. Contact is an object; most other extracted sections are text or `null`. `sectionDetection` reports each section's `detected` boolean, `status` (`detected`, `not_detected`, or `needs_review`), original heading when available, confidence, detection method, word count, and extracted content. Explicit headings delimit content; contextual guesses with lower confidence are marked `needs_review`.
-
-`skills.grouped` uses `languages`, `frameworks`, `databases`, `cloud`, `tools`, `concepts`, and `softSkills`; aliases such as `JS`/`JavaScript` and `NodeJS`/`Node.js` are canonicalized and duplicates are removed. `atsScore` measures general resume quality across eight weighted dimensions totaling 100; every category includes transparent `breakdown` checks and `reasons`. `matchResult.jobCompatibilityScore` is a separate job-specific score based on recognized technical and professional requirements, with matched skills and up to 10 ranked missing skills. Feedback includes overall feedback, strengths, evidence-based improvements, missing skills, quick wins, and an optional AI summary rewrite.
-
-## Dashboard integration contract
-
-Keep the existing dashboard route and components as the integration destination:
-
-- The route is declared in `frontend/src/App.jsx` and protected by `ProtectedRoute`.
-- `DashboardPage` reads the current result from `frontend/src/store/resumeStore.js`.
-- The upload hook writes the result using `setResult`; dashboard components consume `atsScore`, `skills`, `sections`, `matchResult`, and `feedback`.
-- The dashboard displays the general ATS gauge and score breakdown, skills, extracted section statuses, job compatibility, and improvement feedback.
-- After sign-in, the dashboard remains open before the first analysis and offers a first-analysis action. Once an analysis is available, it displays the results.
-- Resume-improvement feedback is rendered in `FeedbackPanel`, including strengths, prioritized recommendations, quick wins, missing keywords, and a copyable rewritten summary when one is returned.
-- Resume history is stored on the backend, but the dashboard does not currently fetch `/api/history` or rehydrate a selected historical result.
-- Analysis state is held in Zustand memory. A page refresh clears the active dashboard result unless persistence/history hydration is added.
-
-When integrating another project:
-
-1. Keep the existing `/dashboard` route and dashboard visual components.
-2. Add the integration's API calls in `frontend/src/services/api.js` and keep authentication consistent with the shared Axios client.
-3. Map new backend data into the existing result contract or extend `resumeStore` and dashboard props deliberately.
-4. Keep external-service and database logic on the backend; do not put credentials in the frontend.
-5. Add dashboard panels alongside the existing score, skills, and section views instead of replacing them.
-6. Verify refresh behavior, protected access, empty states, and history behavior as part of the integration.
-
-## Remaining integration gaps
-
-- Resume history endpoints exist, but the dashboard does not yet fetch `/api/history` or rehydrate a selected historical result.
-- Analysis state is held in Zustand memory, so a page refresh clears the active dashboard result unless persistence/history hydration is added.
-
-## Validation
-
-From `backend/`, run the focused parser, PDF reconstruction, scoring, and job-matching regression tests:
+## Testing and quality
 
 ```powershell
+# In backend/
 npm test
-```
 
-The backend tests include fixtures for LaTeX-style single-column, Word-style, two-column, all-caps, and alternative-heading resumes under `backend/tests/fixtures/`.
-
-From `frontend/`, run:
-
-```powershell
+# In frontend/
 npm run build
 npm run lint
 ```
 
-The production build currently succeeds. The repository has existing ESLint errors; resolve or baseline those separately rather than treating a passing build as a clean lint result.
+Backend tests cover parsing, PDF reconstruction, scoring and job matching. The production build succeeds; the frontend still has existing ESLint errors.
+
+## Deployment
+
+A suggested setup: **Vercel** (frontend), **Render** (backend) and **MongoDB Atlas** (database).
+
+### 1. Database
+
+Create an Atlas cluster and database user, allow the backend to connect, and copy the connection string.
+
+### 2. Backend on Render
+
+| Setting | Value |
+| --- | --- |
+| Root directory | `backend` |
+| Build command | `npm install` |
+| Start command | `node server.js` |
+| Health check path | `/api/health` |
+
+Add the backend variables, set `NODE_ENV=production` and set `CLIENT_URL` to the frontend URL.
+
+> **Plan requirements:** Render's free web services block SMTP ports 25, 465 and 587, so SMTP OTP email on those ports will fail. Use a paid instance or switch to an email provider with an HTTP API. Uploaded files also need a persistent disk mounted at the `uploads` directory, or object storage.
+
+### 3. Frontend on Vercel
+
+Use root directory `frontend`, build command `npm run build` and output directory `dist`. Add `frontend/vercel.json`:
+
+```json
+{
+  "rewrites": [
+    { "source": "/api/:path*", "destination": "https://YOUR-BACKEND.onrender.com/api/:path*" },
+    { "source": "/(.*)", "destination": "/index.html" }
+  ]
+}
+```
+
+The first rule keeps API calls and the refresh cookie on one origin. The second makes deep links such as `/dashboard` work. Leave `VITE_API_BASE_URL` unset.
+
+### 4. Release checklist
+
+- [ ] Health check responds
+- [ ] Registration and login OTP emails arrive
+- [ ] Session survives an access-token refresh
+- [ ] PDF upload and analysis succeed
+- [ ] Refreshing `/dashboard` does not return the host's 404
+- [ ] Uploaded files survive a redeploy
+
+## Security and data handling
+
+- Uploaded PDFs are **retained** in `backend/uploads`.
+- Extracted text and analysis results are **stored** in MongoDB, linked to the user.
+- When Groq is configured, resume-derived content may be sent to it for feedback.
+- The access token is kept in browser local storage, so protecting against XSS matters.
+
+## Known limitations
+
+- Scanned or image-only PDFs are not OCR-processed.
+- OTPs are held in memory: they are lost on restart and do not work across multiple instances.
+- The dashboard does not yet load saved history.
+- A page refresh clears the active result.
+
+## Contributing
+
+1. Create a feature branch.
+2. Keep the existing `/dashboard` route and components; add new panels alongside them.
+3. Keep credentials and external services on the backend.
+4. Run the tests and build before opening a pull request.
+
+## Author
+
+**Shobhit Kumar** · [GitHub](https://github.com/ShobhitGupta1512)

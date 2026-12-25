@@ -55,15 +55,31 @@ const userSchema = new mongoose.Schema(
     otp: {
       code: String,
       expiresAt: Date,
+      sentAt: Date,
       purpose: {
         type: String,
-        enum: ["verify_email", "login_2fa", null],
+        enum: ["verify_email", "login_2fa", "password_reset", null],
         default: null,
       },
       attempts: {
         type: Number,
         default: 0,
       },
+    },
+
+    passwordResetTokenHash: {
+      type: String,
+      select: false,
+    },
+
+    passwordResetExpiresAt: {
+      type: Date,
+      select: false,
+    },
+
+    passwordResetOtpSentAt: {
+      type: Date,
+      select: false,
     },
 
     refreshTokens: {
@@ -105,6 +121,11 @@ const userSchema = new mongoose.Schema(
 );
 
 // ── PASSWORD HASHING ───────────────────────
+userSchema.statics.hashPassword = async function (password) {
+  const salt = await bcrypt.genSalt(12);
+  return bcrypt.hash(password, salt);
+};
+
 userSchema.pre("save", async function () {
   // Hash only when password is modified
   if (!this.isModified("password")) return;
@@ -115,9 +136,7 @@ userSchema.pre("save", async function () {
   // Prevent double hashing
   if (this.password.startsWith("$2")) return;
 
-  const salt = await bcrypt.genSalt(12);
-
-  this.password = await bcrypt.hash(this.password, salt);
+  this.password = await this.constructor.hashPassword(this.password);
 });
 
 // ── LIMIT REFRESH TOKENS ───────────────────
@@ -183,6 +202,7 @@ userSchema.methods.clearOTP = function () {
   this.otp = {
     code: null,
     expiresAt: null,
+    sentAt: null,
     purpose: null,
     attempts: 0,
   };

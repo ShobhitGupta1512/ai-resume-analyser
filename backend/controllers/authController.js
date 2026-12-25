@@ -1,3 +1,4 @@
+import { createHash, randomBytes } from "node:crypto";
 import User from "../models/User.js";
 import {
   generateOTP,
@@ -33,11 +34,14 @@ const normalizeEmail = (email) =>
   typeof email === "string" ? email.trim().toLowerCase() : "";
 
 const isValidEmail = (email) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+const PASSWORD_RESET_COOLDOWN_MS = 60 * 1000;
+const PASSWORD_RESET_TTL_MS = 10 * 60 * 1000;
 
 const setOtp = async (user, otp, purpose) => {
   user.otp = {
     code: await hashOTP(otp),
     expiresAt: new Date(Date.now() + 10 * 60 * 1000),
+    sentAt: new Date(),
     purpose,
     attempts: 0,
   };
@@ -47,11 +51,90 @@ const invalidateOtp = async (user, purpose) => {
   user.otp = {
     code: null,
     expiresAt: null,
+    sentAt: null,
     purpose,
     attempts: 5,
   };
   await user.save();
 };
+
+const hashPasswordResetToken = (token) =>
+  createHash("sha256").update(token).digest("hex");
+
+const sendPasswordResetOtp = async (user) => {
+  const now = new Date();
+  const cooldownElapsedAt = new Date(now.getTime() - PASSWORD_RESET_COOLDOWN_MS);
+  const eligibleUser = await User.findOneAndUpdate(
+    {
+      _id: user._id,
+      isActive: true,
+      isEmailVerified: true,
+      password: { $ne: null },
+      $or: [
+        { passwordResetOtpSentAt: { $exists: false } },
+        { passwordResetOtpSentAt: null },
+        { passwordResetOtpSentAt: { $lte: cooldownElapsedAt } },
+      ],
+    },
+    {
+      $set: { passwordResetOtpSentAt: now },
+      $unset: {
+        passwordResetTokenHash: 1,
+        passwordResetExpiresAt: 1,
+      },
+    },
+    { new: true }
+  ).select("+password");
+  if (!eligibleUser) return;
+
+  const otp = generateOTP();
+  let otpHash;
+  try {
+    await setOtp(eligibleUser, otp, "password_reset");
+    otpHash = eligibleUser.otp.code;
+    await eligibleUser.save();
+    await sendOTPEmail(
+      eligibleUser.email,
+      otp,
+      eligibleUser.name,
+      "password_reset"
+    );
+  } catch (err) {
+    const cleanupFilter = {
+      _id: eligibleUser._id,
+      passwordResetOtpSentAt: now,
+    };
+    if (otpHash) {
+      cleanupFilter["otp.code"] = otpHash;
+      cleanupFilter["otp.purpose"] = "password_reset";
+    }
+    await User.updateOne(
+      cleanupFilter,
+      otpHash
+        ? { $unset: { otp: 1, passwordResetOtpSentAt: 1 } }
+        : { $unset: { passwordResetOtpSentAt: 1 } }
+    );
+    throw err;
+  }
+};
+
+const clearPasswordResetOtp = async (userId, otpHash) =>
+  User.updateOne(
+    {
+      _id: userId,
+      "otp.code": otpHash,
+      "otp.purpose": "password_reset",
+    },
+    {
+      $set: {
+        "otp.code": null,
+        "otp.expiresAt": null,
+        "otp.sentAt": null,
+        "otp.purpose": null,
+        "otp.attempts": 0,
+      },
+    }
+  );
 
 const validateOtp = async (user, otp, purpose) => {
   const data = user.otp;
@@ -281,6 +364,205 @@ export const verifyLogin = async (req, res, next) => {
       accessToken,
       user: user.toSafeObject(),
     });
+  } catch (err) {
+    next(err);
+  }
+};
+
+//
+// 🔑 PASSWORD RESET
+//
+const PASSWORD_RESET_REQUEST_MESSAGE =
+  "If an account with that email exists, a password reset code has been sent.";
+
+export const requestPasswordReset = async (req, res, next) => {
+  try {
+    const cleanEmail = normalizeEmail(req.body?.email);
+    if (!isValidEmail(cleanEmail)) {
+      return res.status(400).json({ message: "Enter a valid email address" });
+    }
+
+    const user = await User.findOne({ email: cleanEmail }).select("+password");
+    if (user?.isActive && user.isEmailVerified && user.password) {
+      await sendPasswordResetOtp(user);
+    }
+
+    return res.status(202).json({ message: PASSWORD_RESET_REQUEST_MESSAGE });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const resendPasswordResetOtp = async (req, res, next) => {
+  try {
+    const cleanEmail = normalizeEmail(req.body?.email);
+    if (!isValidEmail(cleanEmail)) {
+      return res.status(400).json({ message: "Enter a valid email address" });
+    }
+
+    const user = await User.findOne({ email: cleanEmail }).select("+password");
+    if (
+      user?.isActive &&
+      user.isEmailVerified &&
+      user.password &&
+      user.otp?.purpose === "password_reset"
+    ) {
+      await sendPasswordResetOtp(user);
+    }
+
+    return res.status(202).json({ message: PASSWORD_RESET_REQUEST_MESSAGE });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const verifyPasswordResetOtp = async (req, res, next) => {
+  try {
+    const cleanEmail = normalizeEmail(req.body?.email);
+    const otp = String(req.body?.otp ?? "");
+    if (!isValidEmail(cleanEmail) || !/^\d{6}$/.test(otp)) {
+      return res.status(400).json({ message: "Invalid or expired code" });
+    }
+
+    const user = await User.findOne({ email: cleanEmail });
+    if (!user || !user.isActive || !user.isEmailVerified) {
+      return res.status(400).json({ message: "Invalid or expired code" });
+    }
+
+    const otpData = user.otp;
+    if (!otpData?.code || otpData.purpose !== "password_reset") {
+      return res.status(400).json({ message: "Invalid or expired code" });
+    }
+
+    if (!otpData.expiresAt || Date.now() >= otpData.expiresAt.getTime()) {
+      await clearPasswordResetOtp(user._id, otpData.code);
+      return res.status(400).json({ message: "Invalid or expired code" });
+    }
+
+    const attemptedUser = await User.findOneAndUpdate(
+      {
+        _id: user._id,
+        "otp.code": otpData.code,
+        "otp.purpose": "password_reset",
+        "otp.expiresAt": { $gt: new Date() },
+        "otp.attempts": { $lt: 5 },
+      },
+      { $inc: { "otp.attempts": 1 } },
+      { new: true }
+    ).select("otp");
+
+    if (!attemptedUser) {
+      const latestUser = await User.findById(user._id).select("otp");
+      if (
+        latestUser?.otp?.code === otpData.code &&
+        latestUser.otp.purpose === "password_reset" &&
+        latestUser.otp.attempts >= 5
+      ) {
+        await clearPasswordResetOtp(user._id, otpData.code);
+        return res
+          .status(429)
+          .json({ message: "Too many invalid OTP attempts" });
+      }
+      return res.status(400).json({ message: "Invalid or expired code" });
+    }
+
+    const isValid = await compareOTP(otp, attemptedUser.otp.code);
+    if (!isValid) {
+      if (attemptedUser.otp.attempts >= 5) {
+        await clearPasswordResetOtp(user._id, otpData.code);
+        return res
+          .status(429)
+          .json({ message: "Too many invalid OTP attempts" });
+      }
+      return res.status(400).json({ message: "Invalid or expired code" });
+    }
+
+    const resetToken = randomBytes(32).toString("base64url");
+    const tokenExpiry = new Date(Date.now() + PASSWORD_RESET_TTL_MS);
+    const consumedOtp = await User.updateOne(
+      {
+        _id: user._id,
+        "otp.code": otpData.code,
+        "otp.purpose": "password_reset",
+        "otp.attempts": attemptedUser.otp.attempts,
+        "otp.expiresAt": { $gt: new Date() },
+      },
+      {
+        $set: {
+          otp: {
+            code: null,
+            expiresAt: null,
+            sentAt: null,
+            purpose: null,
+            attempts: 0,
+          },
+          passwordResetTokenHash: hashPasswordResetToken(resetToken),
+          passwordResetExpiresAt: tokenExpiry,
+        },
+      }
+    );
+    if (consumedOtp.modifiedCount !== 1) {
+      return res.status(400).json({ message: "Invalid or expired code" });
+    }
+
+    return res.json({ resetToken });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const resetPassword = async (req, res, next) => {
+  try {
+    const { resetToken, password } = req.body || {};
+    if (
+      typeof resetToken !== "string" ||
+      !/^[A-Za-z0-9_-]{43}$/.test(resetToken) ||
+      typeof password !== "string" ||
+      Buffer.byteLength(password, "utf8") > 72 ||
+      password.length < 8
+    ) {
+      return res.status(400).json({
+        message: "Password must be at least 8 characters and no more than 72 bytes",
+      });
+    }
+
+    const tokenHash = hashPasswordResetToken(resetToken);
+    const user = await User.findOne({
+      passwordResetTokenHash: tokenHash,
+      passwordResetExpiresAt: { $gt: new Date() },
+      isActive: true,
+      isEmailVerified: true,
+    });
+
+    if (!user) {
+      return res.status(400).json({ message: "Invalid or expired reset session" });
+    }
+
+    const passwordHash = await User.hashPassword(password);
+    const consumed = await User.updateOne(
+      {
+        _id: user._id,
+        passwordResetTokenHash: tokenHash,
+        passwordResetExpiresAt: { $gt: new Date() },
+        isActive: true,
+        isEmailVerified: true,
+      },
+      {
+        $set: {
+          passwordResetTokenHash: null,
+          passwordResetExpiresAt: null,
+          passwordResetOtpSentAt: null,
+          password: passwordHash,
+          refreshTokens: [],
+        },
+        $unset: { otp: 1 },
+      }
+    );
+    if (consumed.modifiedCount !== 1) {
+      return res.status(400).json({ message: "Invalid or expired reset session" });
+    }
+
+    return res.json({ message: "Password reset successfully" });
   } catch (err) {
     next(err);
   }

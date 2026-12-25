@@ -4,6 +4,10 @@ import {
   register,
   verifyEmail,
   resendOtp,
+  requestPasswordReset as requestPasswordResetApi,
+  resendPasswordResetOtp as resendPasswordResetOtpApi,
+  verifyPasswordResetOtp as verifyPasswordResetOtpApi,
+  resetPassword as resetPasswordApi,
   getMe,
   logout as apiLogout,
 } from "../../services/api";
@@ -172,6 +176,54 @@ export const resendOtpAction = (set) => async (data) => {
   } catch (err) {
     set({ error: getErrorMessage(err) });
     throw err;
+  }
+};
+
+export const requestPasswordReset = (set) => async (data) => {
+  try {
+    set({ loading: true, error: null });
+    return await requestPasswordResetApi(data);
+  } catch (err) {
+    set({ error: getErrorMessage(err) });
+    throw err;
+  } finally {
+    set({ loading: false });
+  }
+};
+
+export const resendPasswordResetOtp = (set) => async (data) => {
+  try {
+    set({ loading: true, error: null });
+    return await resendPasswordResetOtpApi(data);
+  } catch (err) {
+    set({ error: getErrorMessage(err) });
+    throw err;
+  } finally {
+    set({ loading: false });
+  }
+};
+
+export const verifyPasswordResetOtp = (set) => async (data) => {
+  try {
+    set({ loading: true, error: null });
+    return await verifyPasswordResetOtpApi(data);
+  } catch (err) {
+    set({ error: getErrorMessage(err) });
+    throw err;
+  } finally {
+    set({ loading: false });
+  }
+};
+
+export const resetPassword = (set) => async (data) => {
+  try {
+    set({ loading: true, error: null });
+    return await resetPasswordApi(data);
+  } catch (err) {
+    set({ error: getErrorMessage(err) });
+    throw err;
+  } finally {
+    set({ loading: false });
   }
 };
 

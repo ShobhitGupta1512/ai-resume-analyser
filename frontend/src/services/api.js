@@ -52,7 +52,7 @@ api.interceptors.response.use(
     }
 
     const originalRequest = error.config;
-    const isAuthRequest = /\/auth\/(register|verify-email|resend-otp|login|verify-login|refresh|logout)(?:[/?]|$)/.test(
+    const isAuthRequest = /\/auth\/(register|verify-email|resend-otp|login|verify-login|forgot-password|resend-password-reset|verify-password-reset|reset-password|refresh|logout)(?:[/?]|$)/.test(
       originalRequest?.url || ""
     );
 
@@ -127,6 +127,10 @@ export const verifyEmail  = (data) => api.post("/auth/verify-email", data);
 export const resendOtp    = (data) => api.post("/auth/resend-otp",   data);
 export const login        = (data) => api.post("/auth/login",        data);
 export const verifyLogin  = (data) => api.post("/auth/verify-login", data);
+export const requestPasswordReset = (data) => api.post("/auth/forgot-password", data);
+export const resendPasswordResetOtp = (data) => api.post("/auth/resend-password-reset", data);
+export const verifyPasswordResetOtp = (data) => api.post("/auth/verify-password-reset", data);
+export const resetPassword = (data) => api.post("/auth/reset-password", data);
 export const refreshToken = ()     => api.post("/auth/refresh");
 export const logout       = ()     => api.post("/auth/logout");
 export const getMe        = ()     => api.get("/auth/me");

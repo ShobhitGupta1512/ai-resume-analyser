@@ -34,9 +34,6 @@ function getTransporter() {
       user,
       pass
     },
-    tls: {
-      rejectUnauthorized: false 
-    }
   });
 
   transporter.verify((error) => {
@@ -60,22 +57,35 @@ export function generateOTP() {
 /**
  * Core Email Sending Function
  */
-export async function sendOTPEmail(to, otp, name = "User") {
+export async function sendOTPEmail(to, otp, name = "User", purpose = "verification") {
   const mailer = getTransporter();
 
-  console.log(`🔐 Attempting to send OTP to: ${to}`);
+  const isPasswordReset = purpose === "password_reset";
+  const safeName = String(name).replace(/[&<>"']/g, (character) => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;",
+  })[character]);
 
   try {
     const info = await mailer.sendMail({
       from: `"AI Resume Analyser" <${process.env.EMAIL_USER || process.env.GMAIL_USER}>`,
       to,
-      subject: "Your Verification Code — AI Resume Analyser",
+      subject: isPasswordReset
+        ? "Your Password Reset Code — AI Resume Analyser"
+        : "Your Verification Code — AI Resume Analyser",
       html: buildEmailTemplate({
-        title: "Security Verification",
-        heading: `Hi ${name}! 👋`,
-        body: "Use the OTP below to verify your identity. It expires in <strong>10 minutes</strong>.",
+        title: isPasswordReset ? "Password Reset" : "Security Verification",
+        heading: `Hi ${safeName}! 👋`,
+        body: isPasswordReset
+          ? "Use the code below to reset your password. It expires in <strong>10 minutes</strong>."
+          : "Use the OTP below to verify your identity. It expires in <strong>10 minutes</strong>.",
         otp,
-        note: "If you didn't request this code, you can safely ignore this email."
+        note: isPasswordReset
+          ? "If you didn't request a password reset, you can safely ignore this email."
+          : "If you didn't request this code, you can safely ignore this email."
       })
     });
 
