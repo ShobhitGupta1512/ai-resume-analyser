@@ -239,4 +239,4 @@ The first rule keeps API calls and the refresh cookie on one origin. The second 
 
 ## Author
 
-**Shobhit Kumar** · [GitHub](https://github.com/ShobhitGupta1512)
+**Shobhit Kumar** · [GitHub](https://github.com/ShobhitGupta1512) 
