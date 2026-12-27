@@ -105,19 +105,20 @@ api.interceptors.response.use(
     }
 
     // ── Normalise error shape ─────────────────────────────────
+    const data = error.response?.data;
     const message =
-      error.response?.data?.message ||
-      error.response?.data?.error   ||
-      error.message                 ||
+      [data?.message, data?.error?.message, data?.error, error.message]
+        .find((m) => typeof m === "string" && m) ||
       "An unexpected error occurred.";
 
     return Promise.reject({
       message,
       status: error.response?.status,
-      data:   error.response?.data,
+      data,
     });
   }
 );
+
 
 // ══════════════════════════════════════════════════════════════
 // 🔐 AUTH ROUTES
