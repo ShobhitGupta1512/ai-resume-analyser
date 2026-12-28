@@ -21,14 +21,14 @@
     "jsonwebtoken": "^9.0.3",
     "mongoose": "^9.2.4",
     "multer": "^2.1.1",
-    "nodemailer": "^10.6.6",
     "passport": "^0.7.0",
     "passport-github2": "^0.1.12",
     "passport-google-oauth20": "^2.0.0",
     "passport-linkedin-oauth2": "^2.0.0",
     "pdf-parse": "^1.1.1",
     "pdf2json": "^4.0.2",
-    "pdfjs-dist": "^5.5.207"
+    "pdfjs-dist": "^5.5.207",
+    "resend": "^6.51.2"
   },
   "devDependencies": {
     "nodemon": "^3.1.11"
