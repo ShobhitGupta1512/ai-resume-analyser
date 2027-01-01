@@ -13,6 +13,13 @@ import bcrypt from "bcryptjs";
 
 let resendClient = null;
 
+const createEmailError = (message, status, cause) => {
+  const error = new Error(message);
+  error.status = status;
+  if (cause) error.cause = cause;
+  return error;
+};
+
 /**
  * Initialize Resend client
  */
@@ -46,18 +53,27 @@ export async function sendOTPEmail(
   name = "User",
   purpose = "verification"
 ) {
+  if (!process.env.RESEND_API_KEY) {
+    throw createEmailError(
+      "Email delivery is not configured. Set RESEND_API_KEY.",
+      503
+    );
+  }
+
+  if (!process.env.EMAIL_FROM) {
+    throw createEmailError(
+      "Email delivery is not configured. Set EMAIL_FROM to a verified sender.",
+      503
+    );
+  }
+
+  if (!to || !otp) {
+    throw createEmailError("Recipient email and OTP are required.", 400);
+  }
+
   try {
     const resend = getResendClient();
-
     const sender = process.env.EMAIL_FROM;
-
-    if (!sender) {
-      throw new Error("EMAIL_FROM is missing in environment variables.");
-    }
-
-    if (!to || !otp) {
-      throw new Error("Recipient email and OTP are required.");
-    }
 
     const isPasswordReset = purpose === "password_reset";
 
@@ -98,7 +114,15 @@ export async function sendOTPEmail(
 
     if (error) {
       console.error("❌ Resend API Error:", error);
-      throw new Error("Failed to deliver email.");
+      const providerMessage =
+        typeof error.message === "string" ? error.message.trim().slice(0, 240) : "";
+      throw createEmailError(
+        providerMessage
+          ? `Email provider rejected the message: ${providerMessage}`
+          : "Email provider rejected the message. Check EMAIL_FROM and verify the sender in Resend.",
+        502,
+        error
+      );
     }
 
     console.log("✅ Email sent successfully:", data?.id);
@@ -107,10 +131,8 @@ export async function sendOTPEmail(
 
   } catch (error) {
     console.error("❌ Email Sending Error:", error.message);
-
-    throw new Error(
-      "Failed to send email. Please try again later."
-    );
+    if (error.status) throw error;
+    throw createEmailError("Email provider is temporarily unavailable.", 502, error);
   }
 }
 

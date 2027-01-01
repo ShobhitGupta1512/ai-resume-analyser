@@ -106,10 +106,15 @@ api.interceptors.response.use(
 
     // ── Normalise error shape ─────────────────────────────────
     const data = error.response?.data;
-    const message =
-      [data?.message, data?.error?.message, data?.error, error.message]
-        .find((m) => typeof m === "string" && m) ||
-      "An unexpected error occurred.";
+    const proxyErrorText = typeof data === "string" ? data : "";
+    const isBackendProxyFailure =
+      error.response?.status === 500 &&
+      /http proxy error|econnrefused/i.test(proxyErrorText);
+    const message = isBackendProxyFailure
+      ? "The backend API is unreachable. Start the backend server and check that VITE_API_BASE_URL points to it."
+      : [data?.message, data?.error?.message, data?.error, error.message]
+          .find((m) => typeof m === "string" && m) ||
+        "An unexpected error occurred.";
 
     return Promise.reject({
       message,

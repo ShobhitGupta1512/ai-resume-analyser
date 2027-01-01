@@ -22,7 +22,8 @@ const {
   NODE_ENV = "development",
   CLIENT_URL,
   MONGO_URI,
-  GMAIL_USER,
+  RESEND_API_KEY,
+  EMAIL_FROM,
   GROQ_API_KEY,
 } = process.env;
 
@@ -110,7 +111,8 @@ async function startServer() {
     console.log(`\n🚀 Server running on http://localhost:${PORT}`);
     console.log(`🌐 Environment  : ${NODE_ENV}`);
     console.log(`📡 CORS origins : ${[...allowedOrigins].join(", ") || "⚠️  none (set CLIENT_URL)"}`);
-    console.log(`📧 Gmail        : ${GMAIL_USER ? "✅ Set" : "⚠️  NOT SET"}`);
+    console.log(`📧 Resend API   : ${RESEND_API_KEY ? "✅ Key set" : "⚠️  NOT SET"}`);
+    console.log(`✉️  Email sender : ${EMAIL_FROM ? "✅ Set" : "⚠️  NOT SET"}`);
     console.log(`🤖 Groq API     : ${GROQ_API_KEY ? "✅ Key set" : "⚠️  NOT SET"}\n`);
   });
 
