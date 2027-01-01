@@ -389,7 +389,8 @@ Contributions and suggestions are welcome.
 - LinkedIn: [Shobhit Kumar](https://www.linkedin.com/in/shobhitkumar-webdev/)
 - Live Project: [AI Resume Analyser](https://ai-resume-analyser-shobhit-kumars-projects-e2c859cb.vercel.app/analysis)
 
-Check out my portfolio: [Visit My Portfolio](https://your-portfolio-url.com)
+Check out my portfolio: [Visit My Portfolio](https://shobhitdev.online)
+
 
 ---
 
